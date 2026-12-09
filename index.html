@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#16603c">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Корти</title>
+<title>Badminton</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -402,8 +402,8 @@ async function createGame(copyFrom){
 // ---------- share ----------
 async function share(kind){
   const url=kind==='edit'?linkFor('e',sid):linkFor('v',S.viewId);
-  const text=kind==='edit'?'Розклад кортів — можна редагувати':'Розклад кортів';
-  if(navigator.share){try{await navigator.share({title:S.title||'Корти',text,url});return}catch(e){if(e&&e.name==='AbortError')return}}
+  const text=kind==='edit'?'Badminton — розклад, можна редагувати':'Badminton — розклад';
+  if(navigator.share){try{await navigator.share({title:S.title||'Badminton',text,url});return}catch(e){if(e&&e.name==='AbortError')return}}
   try{await navigator.clipboard.writeText(url);toast('Посилання скопійовано')}catch(e){prompt('Скопіюйте посилання',url)}
 }
 
@@ -418,7 +418,7 @@ function render(){
 
 function renderHome(app){
   const r=recent();
-  app.innerHTML=`<main><div class="hero"><div class="big">Корти</div><p>Розподіл гравців по кортах за одну кнопку. Справедливий відпочинок, без повторів партнерів.</p></div>
+  app.innerHTML=`<main><div class="hero"><div class="big">Badminton</div><p>Розподіл гравців по кортах за одну кнопку. Справедливий відпочинок, без повторів партнерів.</p></div>
   <button class="btn primary" id="new">Нова гра</button>
   <div class="steps">
     <div><i>1</i><span>Впишіть гравців і кількість кортів.</span></div>
