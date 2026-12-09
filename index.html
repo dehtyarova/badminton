@@ -3,19 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#16603c">
+<meta name="theme-color" content="#ef6a22">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Badminton</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
---bg:#f2f4ef;--ink:#132019;--mute:#5f6d65;--card:#fff;--line:#dfe5df;--soft:#e9eee8;
---court:#1c7a4a;--court2:#16653c;--acc:#f4cf2c;--accInk:#1d1900;--warn:#c2402f;--good:#1c7a4a;
+--bg:#eeefed;--ink:#1c2124;--mute:#646c70;--card:#fff;--line:#dcdedc;--soft:#e6e8e6;
+--court:#5c6765;--court2:#525c5b;--edge:#ef6a22;--edge2:#e45f18;--slate:#3f4847;
+--acc:#ef6a22;--accInk:#fff;--cta:#262c2e;--ctaInk:#fff;--warn:#d0392b;--good:#2f8a64;
 --disp:"Barlow Condensed","Arial Narrow",sans-serif;--body:Inter,system-ui,-apple-system,sans-serif;
 --r:16px;--shadow:0 1px 2px rgba(0,0,0,.05),0 6px 20px rgba(20,40,30,.08)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1511;--ink:#e7eee9;--mute:#94a59a;--card:#152019;--line:#25332a;--soft:#1b2820;--warn:#ff8270;--good:#6fd49b;--shadow:none;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#0d1511;--ink:#e7eee9;--mute:#94a59a;--card:#152019;--line:#25332a;--soft:#1b2820;--warn:#ff8270;--good:#6fd49b;--shadow:none;color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#131617;--ink:#eceeee;--mute:#9aa2a5;--card:#1d2123;--line:#2c3235;--soft:#262b2e;--warn:#ff8270;--good:#6fd0a0;--court:#4f5958;--court2:#465050;--acc:#ff7a33;--cta:#ff7a33;--ctaInk:#1b0d03;--edge:#e8661f;--edge2:#d95a14;--slate:#5a6463;--shadow:none;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#131617;--ink:#eceeee;--mute:#9aa2a5;--card:#1d2123;--line:#2c3235;--soft:#262b2e;--warn:#ff8270;--good:#6fd0a0;--court:#4f5958;--court2:#465050;--acc:#ff7a33;--cta:#ff7a33;--ctaInk:#1b0d03;--edge:#e8661f;--edge2:#d95a14;--slate:#5a6463;--shadow:none;color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.45 var(--body);overflow-x:clip;-webkit-text-size-adjust:100%}
@@ -38,7 +39,8 @@ h2:first-child{margin-top:8px}
 .icon{width:22px;height:22px;flex:none}
 .ibtn{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;flex:none}
 .btn{min-height:48px;padding:0 18px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px}
-.btn.primary{background:var(--acc);color:var(--accInk);border-color:transparent;font-size:18px;min-height:56px;width:100%;box-shadow:0 6px 18px rgba(180,150,0,.25)}
+.btn.primary{background:var(--cta);color:var(--ctaInk);border-color:transparent;font-size:18px;min-height:56px;width:100%;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.btn.primary::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--acc);margin-left:2px}
 .btn.ghost{background:transparent}
 .btn.small{min-height:40px;padding:0 14px;font-size:15px;border-radius:12px}
 .btn.danger{color:var(--warn)}
@@ -47,20 +49,21 @@ a.btn{color:inherit;text-decoration:none}
 .btn.block{width:100%}
 /* courts */
 .courts{display:grid;gap:12px}
-.court{background:linear-gradient(160deg,var(--court),var(--court2));border-radius:18px;padding:10px 10px 12px;color:#fff;box-shadow:0 8px 22px rgba(15,70,40,.22);position:relative}
-.court .lbl{display:flex;justify-content:space-between;align-items:center;margin:0 4px 8px;font:700 18px var(--disp);letter-spacing:.3px}
-.court .lbl span{font:500 13px var(--body);opacity:.85}
-.field{border:2px solid rgba(255,255,255,.85);border-radius:6px;display:grid;grid-template-rows:1fr 8px 1fr;min-height:150px}
+.court{background:linear-gradient(160deg,var(--edge),var(--edge2));border-radius:18px;padding:10px 12px 14px;color:#fff;box-shadow:0 8px 22px rgba(200,80,20,.22);position:relative}
+.court .lbl{display:flex;justify-content:space-between;align-items:center;margin:0 0 10px;font:700 18px var(--disp);letter-spacing:.3px}
+.court .plate{background:#fff;color:#1c2124;border-radius:6px;padding:2px 10px 1px;font:700 19px var(--disp);box-shadow:0 1px 0 rgba(0,0,0,.12)}
+.court .lbl .bal{font:600 13px var(--body);color:#fff;opacity:.95}
+.field{background:linear-gradient(170deg,var(--court),var(--court2));border:2px solid #fff;border-radius:3px;box-shadow:0 0 0 3px rgba(255,255,255,.18);display:grid;grid-template-rows:1fr 8px 1fr;min-height:150px}
 .team{display:grid;grid-template-columns:1fr 1fr}
 .team.solo{grid-template-columns:1fr}
 .team div{display:flex;align-items:center;justify-content:center;text-align:center;padding:10px 6px;font-weight:650;font-size:19px;line-height:1.15;overflow-wrap:anywhere}
-.team div+div{border-left:2px solid rgba(255,255,255,.55)}
-.team div.me{background:var(--acc);color:var(--accInk);border-radius:4px}
+.team div+div{border-left:2px solid rgba(255,255,255,.9)}
+.team div.me{background:#fff;color:#1c2124}
 .net{background:repeating-linear-gradient(90deg,#fff 0 5px,transparent 5px 10px);opacity:.9;align-self:center;height:3px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:15px}
 .chip.me{background:var(--acc);color:var(--accInk);border-color:transparent;font-weight:600}
-.rest{margin-top:12px}
+.restbox{margin-top:12px}
 .label{font-size:13px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.6px;margin:0 0 8px}
 .roundnav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 12px}
 .roundnav b{font:700 22px var(--disp)}
@@ -69,7 +72,7 @@ a.btn{color:inherit;text-decoration:none}
 /* bottom */
 .dock{position:fixed;left:0;right:0;bottom:0;z-index:6;pointer-events:none}
 .dock>div{max-width:560px;margin:0 auto;pointer-events:auto}
-.action{padding:0 16px 10px}
+.action{padding:16px 16px 10px;background:linear-gradient(to top,var(--bg) 62%,transparent)}
 nav.tabs{display:grid;grid-template-columns:repeat(3,1fr);background:var(--card);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px))}
 nav.tabs button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;font-weight:600;color:var(--mute);min-height:52px;justify-content:center;border-radius:12px}
 nav.tabs button[aria-current="page"]{color:var(--ink);background:var(--soft)}
@@ -79,35 +82,39 @@ nav.tabs button[aria-current="page"]{color:var(--ink);background:var(--soft)}
 input[type=text],input[type=number],select,textarea{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 12px;font-size:16px;width:100%}
 textarea{padding:10px 12px;min-height:80px;resize:vertical}
 .plist{display:grid;gap:8px}
-.pl{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px 4px 8px}
+.pl{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px 4px 10px}
 .pl.away{padding-bottom:4px}
 .pl.away{opacity:.55}
-.pl .l1{display:flex;align-items:center;gap:6px}
-.pl .l1 input{border:0;background:transparent;font-weight:600;font-size:17px;min-height:44px;padding:0 6px}
-.pl .l2{display:flex;flex-wrap:wrap;gap:6px;padding-left:50px}
+.pl .l1{display:grid;grid-template-columns:44px 1fr auto 44px;align-items:center;gap:6px}
+.pl .l1 input{border:0;background:transparent;font-weight:600;font-size:17px;min-height:44px;padding:0;border-radius:6px}
+.pl .l2{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-left:50px;padding-right:50px}
+.pl .l2 select{flex:1 1 96px}
 .here{width:44px;height:44px;border-radius:12px;border:0;background:transparent;display:grid;place-items:center;flex:none}
 .here i{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center}
-.here[aria-pressed="true"] i{background:var(--court);border-color:var(--court);color:#fff}
+.here[aria-pressed="true"] i{background:var(--acc);border-color:var(--acc);color:#fff}
 .tog{min-height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:14px;font-weight:500}
 .tog[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .tog.rest[aria-pressed="true"]{background:#e8a33c;border-color:#e8a33c;color:#241600}
 .tog.play[aria-pressed="true"]{background:var(--court);border-color:var(--court);color:#fff}
-.pl select{min-height:36px;width:auto;border-radius:999px;font-size:14px;padding:0 10px}
+.pl select{min-height:0;height:36px;width:auto;border-radius:10px;font-size:14px;padding:0 8px;background:var(--soft);border-color:transparent;font-weight:600}
 .seg{display:inline-flex;background:var(--soft);border-radius:12px;padding:3px;gap:3px;width:100%}
-.seg button{flex:1;border:0;background:transparent;min-height:42px;border-radius:10px;font-weight:600;font-size:15px;color:var(--mute)}
+.seg button{display:inline-flex;align-items:center;justify-content:center;flex:1;border:0;background:transparent;min-height:42px;border-radius:10px;font-weight:600;font-size:15px;color:var(--mute)}
 .seg button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
-.seg.mini{width:auto}.seg.mini button{min-height:30px;padding:0 10px;font-size:14px;flex:none}
+.seg.mini{width:auto;height:36px;border-radius:10px}.seg.mini button{min-height:0;height:30px;padding:0 11px;font-size:14px;flex:none;border-radius:8px}
+.seg .nx-rest[aria-pressed="true"]{background:var(--slate);color:#fff}
+.seg .nx-play[aria-pressed="true"]{background:var(--acc);color:#fff}
 /* settings */
 .set{display:grid;gap:14px}
 .field2 label{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
 .stepper{display:flex;align-items:center;gap:8px}
 .stepper b{min-width:84px;text-align:center;font-size:18px;font-variant-numeric:tabular-nums}
-.switch{display:flex;align-items:center;gap:12px;justify-content:space-between;min-height:48px}
+.switch{display:flex;align-items:center;gap:12px;justify-content:space-between;min-height:56px;padding:6px 0}
+.switch+.switch{border-top:1px solid var(--line)}
 .switch span{flex:1}
 .switch small{display:block;color:var(--mute);font-size:13px}
 .sw{width:52px;height:32px;border-radius:999px;border:0;background:var(--line);position:relative;flex:none}
 .sw::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .15s}
-.sw[aria-checked="true"]{background:var(--court)}
+.sw[aria-checked="true"]{background:var(--acc)}
 .sw[aria-checked="true"]::after{transform:translateX(20px)}
 .big{font:700 40px/1 var(--disp)}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
@@ -123,15 +130,17 @@ details.adv[open]>summary::after{content:"－"}
 .rules li span{flex:1}
 .report{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .report li{display:flex;gap:8px;font-size:15px}
-.report li::before{content:"✓";color:var(--good);font-weight:700}
+.acts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.acts .btn{padding:0 6px}
+.report li::before{content:"✓";color:var(--good);font-weight:700;width:18px;flex:none;text-align:center}
 .report li.bad::before{content:"!";color:var(--warn)}
 .toast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:500;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
 .toast.on{opacity:1}
 .status{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--good)}
 .dot.off{background:var(--warn)}
-.me-card{background:var(--ink);color:var(--bg);border-radius:var(--r);padding:16px;margin-bottom:14px}
-.me-card .big{color:var(--acc)}
+.me-card{background:var(--slate);color:#fff;border-radius:var(--r);padding:16px;margin-bottom:14px}
+.me-card .big{color:#ff8a45}
 .hero{padding:40px 4px 10px}
 .hero .big{font-size:54px}
 .hero p{color:var(--mute);font-size:17px}
@@ -141,6 +150,7 @@ details.adv[open]>summary::after{content:"－"}
 .recent a{display:flex;justify-content:space-between;padding:12px 2px;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}
 @media(prefers-reduced-motion:no-preference){.court{animation:pop .3s ease both}.court:nth-child(2){animation-delay:.04s}.court:nth-child(3){animation-delay:.08s}.court:nth-child(4){animation-delay:.12s}@keyframes pop{from{opacity:0;transform:translateY(8px) scale(.98)}}}
 @media(min-width:620px){.courts{grid-template-columns:1fr 1fr}}
+@media(max-width:400px){.pl .l2{padding-right:4px}.seg.mini button{padding:0 9px}main{padding-left:12px;padding-right:12px}header.top{padding-left:12px;padding-right:12px}}
 </style>
 </head>
 <body>
@@ -286,13 +296,13 @@ function report(S,rounds){
   if(S.levels&&rounds.length){let mx=0,tot=0,n=0;for(const r of rounds)for(const c of r.courts){const h=c.length/2;const d=Math.abs(c.slice(0,h).reduce((s,x)=>s+lvlOf(S,P[x]),0)-c.slice(h).reduce((s,x)=>s+lvlOf(S,P[x]),0));mx=Math.max(mx,d);tot+=d;n++}
     rows.push({ok:mx<=1,text:mx===0?'Усі матчі рівні за рівнями':'Найбільша перевага: '+mx+' рів.'})}
   for(const x of(R.custom||[]).filter(x=>x.on!==false)){const n=(x.type==='together'?part:opp)[key(x.a,x.b)]||0;
-    rows.push({ok:n>=x.min&&n<=x.max,text:describe(S,x)+' — зараз '+n})}
+    rows.push({ok:n>=x.min&&n<=x.max,text:describe(S,x)+' · зараз '+n})}
   return rows;
 }
 function describe(S,x){
   const P=S.players||{},n=id=>(P[id]&&P[id].name)||'?',rg=x.min===x.max?String(x.min):x.min+'–'+x.max;
-  if(x.type==='together')return +x.max===0?`${n(x.a)} і ${n(x.b)} не разом`:`${n(x.a)} + ${n(x.b)}: ${rg} раз(и)`;
-  if(x.type==='opponents')return +x.max===0?`${n(x.a)} не проти ${n(x.b)}`:`${n(x.a)} проти ${n(x.b)}: ${rg} раз(и)`;
+  if(x.type==='together')return +x.max===0?`${n(x.a)} і ${n(x.b)} — не в парі`:`${n(x.a)} і ${n(x.b)} у парі: ${rg} раз(и)`;
+  if(x.type==='opponents')return +x.max===0?`${n(x.a)} і ${n(x.b)} — не суперники`:`${n(x.a)} і ${n(x.b)} суперники: ${rg} раз(и)`;
   return'Правило';
 }
 //#end
@@ -434,9 +444,9 @@ function courtsHTML(rd,names,me,levelsOf){
   return '<div class="courts">'+rd.courts.map((c,i)=>{
     const h=c.length/2,A=c.slice(0,h),B=c.slice(h),solo=h===1;
     const cell=id=>`<div class="${id===me?'me':''}">${esc(names(id))}</div>`;
-    let bal='';if(levelsOf){const d=A.reduce((s,x)=>s+levelsOf(x),0)-B.reduce((s,x)=>s+levelsOf(x),0);bal=`<span>${d===0?'рівно':'перевага '+Math.abs(d)}</span>`}
-    return`<div class="court"><div class="lbl">Корт ${esc(rd.labels[i]??i+1)}${bal}</div><div class="field"><div class="team${solo?' solo':''}">${A.map(cell).join('')}</div><div class="net"></div><div class="team${solo?' solo':''}">${B.map(cell).join('')}</div></div></div>`}).join('')+'</div>'+
-    (rd.rest&&rd.rest.length?`<div class="rest"><p class="label">Відпочивають</p><div class="chips">${rd.rest.map(id=>`<span class="chip${id===me?' me':''}">${esc(names(id))}</span>`).join('')}</div></div>`:'');
+    let bal='';if(levelsOf){const d=A.reduce((s,x)=>s+levelsOf(x),0)-B.reduce((s,x)=>s+levelsOf(x),0);bal=`<span class="bal">${d===0?'рівно':'перевага '+Math.abs(d)}</span>`}
+    return`<div class="court"><div class="lbl"><span class="plate">Корт ${esc(rd.labels[i]??i+1)}</span>${bal}</div><div class="field"><div class="team${solo?' solo':''}">${A.map(cell).join('')}</div><div class="net"></div><div class="team${solo?' solo':''}">${B.map(cell).join('')}</div></div></div>`}).join('')+'</div>'+
+    (rd.rest&&rd.rest.length?`<div class="restbox"><p class="label">Відпочивають</p><div class="chips">${rd.rest.map(id=>`<span class="chip${id===me?' me':''}">${esc(names(id))}</span>`).join('')}</div></div>`:'');
 }
 function roundNav(n){
   if(!n)return'';const i=roundIdx==null?n-1:roundIdx;
@@ -465,7 +475,7 @@ function renderEdit(app){
           <p class="hint">Хтось хоче відпочити або має зіграти? Позначте у вкладці «Гравці».</p></div>`;
       }
       if(n){const rep=report(S,rs);body+=`<h2>Як виходить</h2><div class="card"><ul class="report">${rep.map(x=>`<li class="${x.ok?'':'bad'}">${esc(x.text)}</li>`).join('')}</ul></div>
-        <div class="row" style="margin-top:14px"><button class="btn small" id="shuffle">Перемішати раунд ${n}</button><button class="btn small ghost" id="undo">Скасувати раунд ${n}</button><button class="btn small ghost danger" id="reset">Почати спочатку</button></div>`}
+        <div class="acts"><button class="btn small" id="shuffle">Перемішати</button><button class="btn small" id="undo">Скасувати</button><button class="btn small danger" id="reset">Спочатку</button></div><p class="hint">«Перемішати» і «Скасувати» стосуються раунду ${n}.</p>`}
       action=`<div class="action"><button class="btn primary" id="go" ${pk.courts?'':'disabled'}>${n?'Наступний раунд':'Розподілити'}</button></div>`;
     }
   }else if(tab==='players')body=playersHTML(ps,rs);
@@ -500,11 +510,10 @@ function playersHTML(ps,rs){
     return`<div class="pl${away?' away':''}" data-id="${esc(p.id)}">
       <div class="l1"><button class="here" data-act="here" aria-pressed="${!away}" aria-label="${away?'Позначити, що прийшов':'Позначити, що пішов'}"><i>${away?'':ICON.check}</i></button>
         <input type="text" value="${esc(p.name)}" data-act="name" aria-label="Імʼя" autocomplete="off">
+        ${showG?`<span class="seg mini" role="group" aria-label="Стать"><button data-act="g" data-v="m" aria-pressed="${p.g==='m'}">ч</button><button data-act="g" data-v="f" aria-pressed="${p.g==='f'}">ж</button></span>`:'<span></span>'}
         <button class="ibtn" style="border:0;background:transparent" data-act="del" aria-label="Видалити ${esc(p.name)}">${ICON.x}</button></div>
       ${away?'':`<div class="l2">
-        <button class="tog rest" data-act="rest" aria-pressed="${p.next==='rest'}">Відпочине</button>
-        <button class="tog play" data-act="play" aria-pressed="${p.next==='play'}">Зіграє</button>
-        ${showG?`<span class="seg mini"><button data-act="g" data-v="m" aria-pressed="${p.g==='m'}">ч</button><button data-act="g" data-v="f" aria-pressed="${p.g==='f'}">ж</button></span>`:''}
+        <span class="seg mini" role="group" aria-label="Наступний раунд"><button class="nx-rest" data-act="rest" aria-pressed="${p.next==='rest'}">Відпочине</button><button class="nx-play" data-act="play" aria-pressed="${p.next==='play'}">Зіграє</button></span>
         ${S.levels?`<select data-act="lvl" aria-label="Рівень"><option value="0"${!p.lvl?' selected':''}>Рівень?</option>${LEVELS.map((l,i)=>`<option value="${i+1}"${p.lvl===i+1?' selected':''}>${l}</option>`).join('')}</select>`:''}
       </div>`}
     </div>`}).join('')}</div>
@@ -560,7 +569,7 @@ function setupHTML(rs){
   <h2>Скільки раундів</h2><div class="card">
     <div class="row" style="justify-content:space-between"><span>Час гри</span><div class="stepper"><button class="ibtn" id="mMinus" aria-label="Менше часу">−</button><b>${fmtMin(S.plan&&S.plan.minutes||120)}</b><button class="ibtn" id="mPlus" aria-label="Більше часу">+</button></div></div>
     <div class="row" style="justify-content:space-between;margin-top:8px"><span>Один раунд</span><div class="stepper"><button class="ibtn" id="pMinus" aria-label="Коротший раунд">−</button><b>${S.plan&&S.plan.per||15} хв</b><button class="ibtn" id="pPlus" aria-label="Довший раунд">+</button></div></div>
-    <div class="stats"><div><b>${pi.rounds}</b><span>раундів</span></div><div><b>~${Math.round(games*10)/10}</b><span>ігор на гравця</span></div><div><b>${pi.resting}</b><span>відпочивають за раунд</span></div></div>
+    <div class="stats"><div><b>${pi.rounds}</b><span>раундів</span></div><div><b>~${Math.round(games*10)/10}</b><span>ігор кожен</span></div><div><b>${pi.resting}</b><span>на лаві</span></div></div>
     ${partnerNote?`<p class="hint">${esc(partnerNote)}</p>`:''}
     ${rs.length?`<p class="hint">Зіграно раундів: ${rs.length} з ${pi.rounds}.</p>`:''}
   </div>
