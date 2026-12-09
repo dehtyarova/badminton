@@ -110,6 +110,10 @@ textarea{padding:10px 12px;min-height:80px;resize:vertical}
 .stepper b{min-width:84px;text-align:center;font-size:18px;font-variant-numeric:tabular-nums}
 .switch{display:flex;align-items:center;gap:12px;justify-content:space-between;min-height:56px;padding:6px 0}
 .switch+.switch{border-top:1px solid var(--line)}
+.clist{margin-top:8px}
+.crow{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:48px}
+.crow+.crow{border-top:1px solid var(--line)}
+.crow b{font:700 19px var(--disp)}
 .switch span{flex:1}
 .switch small{display:block;color:var(--mute);font-size:13px}
 .sw{width:52px;height:32px;border-radius:999px;border:0;background:var(--line);position:relative;flex:none}
@@ -168,17 +172,21 @@ function seeded(seed){let t=seed>>>0;return()=>{t+=0x6D2B79F5;let r=Math.imul(t^
 function hashStr(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
 function shuffleWith(a,r){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 const perCourt=fmt=>fmt==='singles'?2:4;
+const FMT_LABEL={doubles:'Пари',mixed:'Мікст',singles:'Одиночка'};
 const parseCourts=t=>{const a=String(t||'').split(/[\s,;]+/).filter(Boolean);return a.length?a:['1']};
 const plist=S=>Object.entries(S.players||{}).map(([id,p])=>Object.assign({id},p)).filter(p=>!p.gone).sort((a,b)=>(a.o||0)-(b.o||0));
 const lvlOf=(S,p)=>S.levels&&p&&p.lvl?p.lvl:3;
+// Each court has its own format; S.format is the default for courts without one.
+const courtList=S=>parseCourts(S.courts).map(label=>({label,fmt:(S.courtFormats&&S.courtFormats[label])||S.format||'doubles'}));
+const hasFmt=(S,f)=>courtList(S).some(c=>c.fmt===f);
 
 // Who played, rested, with and against whom, so far.
 function tally(rounds){
   const T={},part={},opp={};
-  const g=id=>T[id]||(T[id]={games:0,rests:0,streak:0});
+  const g=id=>T[id]||(T[id]={games:0,rests:0,streak:0,singles:0});
   for(const r of rounds){
     for(const c of r.courts){
-      for(const id of c){const t=g(id);t.games++;t.streak=0}
+      for(const id of c){const t=g(id);t.games++;t.streak=0;if(c.length===2)t.singles++}
       const h=c.length/2,A=c.slice(0,h),B=c.slice(h);
       if(h===2){part[key(A[0],A[1])]=(part[key(A[0],A[1])]||0)+1;part[key(B[0],B[1])]=(part[key(B[0],B[1])]||0)+1}
       for(const a of A)for(const b of B)opp[key(a,b)]=(opp[key(a,b)]||0)+1;
@@ -188,61 +196,78 @@ function tally(rounds){
   return{T,part,opp};
 }
 
+// Which courts to fill: as many players on court as possible, mixed courts only
+// when there are enough men and women, earlier courts first.
+function chooseCourts(list,n,men,women){
+  const k=list.length;let best=null,bestSc=-Infinity;
+  const consider=mask=>{let slots=0,mixed=0,idx=0;for(let i=0;i<k;i++)if(mask&(1<<i)){slots+=perCourt(list[i].fmt);if(list[i].fmt==='mixed')mixed++;idx+=i}
+    if(slots>n)return;const short=Math.max(0,2*mixed-men)+Math.max(0,2*mixed-women);
+    const sc=slots*100-short*60-idx;if(sc>bestSc){bestSc=sc;best=mask}};
+  if(k<=12){for(let m=0;m<(1<<k);m++)consider(m)}
+  else{let m=0,slots=0;for(let i=0;i<k;i++){const pc=perCourt(list[i].fmt);if(slots+pc<=n){m|=1<<i;slots+=pc}}best=m}
+  return list.filter((c,i)=>best&(1<<i));
+}
+
 // Who plays next round and who rests. Deterministic for a given session and round,
 // so the page can show "next round rests: …" before anyone presses the button.
 function pickPlayers(S,rounds,salt){
-  const fmt=S.format||'doubles',pc=perCourt(fmt),labels=parseCourts(S.courts);
   const here=plist(S).filter(p=>p.here!==false);
   const avail=here.filter(p=>p.next!=='rest');
-  const nC=Math.min(labels.length,Math.floor(avail.length/pc)),slots=nC*pc;
+  const courts=chooseCourts(courtList(S),avail.length,avail.filter(p=>p.g==='m').length,avail.filter(p=>p.g==='f').length);
+  const slots=courts.reduce((s,c)=>s+perCourt(c.fmt),0),mixedN=courts.filter(c=>c.fmt==='mixed').length;
   const {T}=tally(rounds),t=id=>T[id]||{games:0,rests:0,streak:0};
   const r=seeded(hashStr((S.seed||'')+':'+rounds.length+':'+(salt||'')));
   const ord=avail.map(p=>({p,k:r()})).sort((x,y)=>
     ((y.p.next==='play')-(x.p.next==='play'))||
     (t(y.p.id).streak-t(x.p.id).streak)||(t(y.p.id).rests-t(x.p.id).rests)||
     (t(x.p.id).games-t(y.p.id).games)||(x.k-y.k)).map(x=>x.p);
-  const play=[],inP=new Set();let m=0,f=0;const half=slots/2;
+  const play=[],inP=new Set();let m=0,f=0;
   const pick=p=>{play.push(p);inP.add(p.id);if(p.g==='m')m++;else if(p.g==='f')f++};
+  // Keep enough men and women for the mixed courts while filling by fairness.
+  const ok=p=>{const m2=m+(p.g==='m'?1:0),f2=f+(p.g==='f'?1:0),left=slots-play.length-1;
+    return Math.max(0,2*mixedN-m2)+Math.max(0,2*mixedN-f2)<=left};
   for(const p of ord)if(p.next==='play'&&play.length<slots)pick(p);
-  for(const p of ord){if(play.length>=slots)break;if(inP.has(p.id))continue;
-    if(fmt==='mixed'&&((p.g==='m'&&m>=half)||(p.g==='f'&&f>=half)))continue;pick(p)}
+  for(const p of ord){if(play.length>=slots)break;if(!inP.has(p.id)&&ok(p))pick(p)}
   for(const p of ord){if(play.length>=slots)break;if(!inP.has(p.id))pick(p)}
   const rest=here.filter(p=>!inP.has(p.id)).map(p=>p.id);
-  return{play:play.map(p=>p.id),rest,courts:nC,labels:labels.slice(0,nC)};
+  return{play:play.map(p=>p.id),rest,courts:courts.length,labels:courts.map(c=>c.label),fmts:courts.map(c=>c.fmt)};
 }
 
 function plannedRounds(S){const per=Math.max(5,+(S.plan&&S.plan.per)||15),min=Math.max(per,+(S.plan&&S.plan.minutes)||120);return Math.max(1,Math.floor(min/per))}
 
-// Arrange chosen players on courts: balance (levels), variety, rules.
-function arrange(S,rounds,play,nC,rand){
+// Arrange chosen players on courts (each with its format): balance, variety, rules.
+function arrange(S,rounds,play,fmts,rand){
   rand=rand||Math.random;
-  const fmt=S.format||'doubles',pc=perCourt(fmt),h=pc/2,slots=nC*pc;
+  const nC=fmts.length,start=[],size=[];let slots=0;
+  for(const f of fmts){start.push(slots);size.push(perCourt(f));slots+=perCourt(f)}
+  const team=[];fmts.forEach((f,i)=>{for(let j=0;j<size[i];j++)team.push(i*2+(j<size[i]/2?0:1))});
   const P=S.players||{},L=id=>lvlOf(S,P[id]),G=id=>(P[id]&&P[id].g)||null;
-  const {part,opp}=tally(rounds),R=S.rules||{};
-  const wRep=R.noRepeatPartners===false?15:400,wOpp=R.noRepeatOpp?150:4;
+  const {part,opp,T}=tally(rounds),R=S.rules||{};
+  const wRep=R.noRepeatPartners===false?15:400,wOpp=R.noRepeatOpp?150:4,wSing=80;
   const bal=!!S.levels;
   const strong=R.strong&&R.strong.on&&bal?+R.strong.thr||4:0;
-  const gW=R.gender&&R.gender.on&&fmt==='doubles'?PRI[R.gender.pri]||PRI.mid:0;
+  const gW=R.gender&&R.gender.on?PRI[R.gender.pri]||PRI.mid:0;
   const N=Math.max(plannedRounds(S),rounds.length+1),fr=(rounds.length+1)/N;
   const inPlay=new Set(play);
   const custom=(R.custom||[]).filter(x=>x&&x.on!==false&&inPlay.has(x.a)&&inPlay.has(x.b)&&x.a!==x.b);
-  const cT=custom.filter(x=>x.type==='together'&&h===2),cO=custom.filter(x=>x.type==='opponents');
+  const cT=custom.filter(x=>x.type==='together'),cO=custom.filter(x=>x.type==='opponents');
   const cTset=new Set(cT.map(x=>key(x.a,x.b)));
   const tt=(x,y)=>{const a=G(x),b=G(y);return a&&b?(a===b?a:'x'):'?'};
+  const sing=id=>(T[id]&&T[id].singles)||0;
   const range=(list,cnt,now)=>{let s=0;for(const x of list){const k=key(x.a,x.b),after=(cnt[k]||0)+(now.has(k)?1:0),lo=x.min*fr,hi=x.max*fr,d=after<lo?lo-after:after>hi?after-hi:0;s+=(PRI[x.pri]||PRI.high)*d*d}return s};
   function score(a){
     let sc=0;const tg=new Set(),og=new Set();
     for(let i=0;i<nC;i++){
-      const A=a.slice(i*pc,i*pc+h),B=a.slice(i*pc+h,i*pc+pc);
+      const h=size[i]/2,A=a.slice(start[i],start[i]+h),B=a.slice(start[i]+h,start[i]+size[i]),fmt=fmts[i];
       if(bal){const d=Math.abs(A.reduce((s,x)=>s+L(x),0)-B.reduce((s,x)=>s+L(x),0));sc+=400*d+50*d*d}
       if(h===2){
         for(const[x,y]of[A,B]){const k=key(x,y);
           if(cTset.has(k))tg.add(k);else{const n=part[k]||0;sc+=wRep*n*(n+1)/2}
           if(fmt==='mixed'&&tt(x,y)!=='x'&&tt(x,y)!=='?')sc+=3000;
           if(strong&&L(x)>=strong&&L(y)>=strong)sc+=PRI[R.strong.pri]||PRI.must}
-        if(gW){const t1=tt(A[0],A[1]),t2=tt(B[0],B[1]);
+        if(gW&&fmt==='doubles'){const t1=tt(A[0],A[1]),t2=tt(B[0],B[1]);
           if((t1==='m'&&t2==='f')||(t1==='f'&&t2==='m'))sc+=gW;else if(t1!==t2&&t1!=='?'&&t2!=='?')sc+=gW/10}
-      }
+      }else{sc+=wSing*(sing(A[0])+sing(B[0]))} // rotate who plays singles
       for(const x of A)for(const y of B){const k=key(x,y),n=opp[k]||0;sc+=wOpp*n*(n+1)/2;og.add(k)}
     }
     return sc+range(cT,part,tg)+range(cO,opp,og);
@@ -252,33 +277,35 @@ function arrange(S,rounds,play,nC,rand){
     const a=shuffleWith(play,rand);let sc=score(a),imp=true,guard=0;
     while(imp&&guard++<200){imp=false;
       for(let i=0;i<slots;i++)for(let j=i+1;j<slots;j++){
-        if(Math.floor(i/h)===Math.floor(j/h))continue;
+        if(team[i]===team[j])continue;
         [a[i],a[j]]=[a[j],a[i]];const s2=score(a);
         if(s2<sc-1e-9){sc=s2;imp=true}else{[a[i],a[j]]=[a[j],a[i]]}
       }}
     if(sc<bestSc){bestSc=sc;best=a.slice()}
   }
-  const courts=[];for(let i=0;i<nC;i++)courts.push(best.slice(i*pc,i*pc+pc));
+  const courts=fmts.map((f,i)=>best.slice(start[i],start[i]+size[i]));
   return{courts,sc:bestSc};
 }
 
 function nextRound(S,rounds){
   const pk=pickPlayers(S,rounds);if(pk.courts<1)return null;
-  const ar=arrange(S,rounds,pk.play,pk.courts);
-  return{courts:ar.courts,rest:pk.rest,labels:pk.labels,at:Date.now()};
+  const ar=arrange(S,rounds,pk.play,pk.fmts);
+  return{courts:ar.courts,rest:pk.rest,labels:pk.labels,fmts:pk.fmts,at:Date.now()};
 }
 function reshuffle(S,rounds){ // same people resting, new arrangement for the last round
   const last=rounds[rounds.length-1];if(!last)return null;
-  const play=last.courts.flat(),ar=arrange(S,rounds.slice(0,-1),play,last.courts.length);
-  return Object.assign({},last,{courts:ar.courts,at:Date.now()});
+  const fmts=last.fmts&&last.fmts.length===last.courts.length?last.fmts:last.courts.map(c=>c.length===2?'singles':'doubles');
+  const ar=arrange(S,rounds.slice(0,-1),last.courts.flat(),fmts);
+  return Object.assign({},last,{courts:ar.courts,fmts,at:Date.now()});
 }
 
 // Numbers for the planner.
 function planInfo(S){
-  const fmt=S.format||'doubles',pc=perCourt(fmt),n=plist(S).filter(p=>p.here!==false).length;
-  const labels=parseCourts(S.courts),nC=Math.min(labels.length,Math.floor(n/pc)),slots=nC*pc;
+  const here=plist(S).filter(p=>p.here!==false),n=here.length,list=courtList(S);
+  const used=chooseCourts(list,n,here.filter(p=>p.g==='m').length,here.filter(p=>p.g==='f').length);
+  const slots=used.reduce((s,c)=>s+perCourt(c.fmt),0);
   const rounds=plannedRounds(S),games=n?rounds*slots/n:0;
-  return{n,nC,slots,rounds,games,rests:rounds-games,resting:n-slots,unusedCourts:labels.length-nC,partners:Math.max(0,n-1)};
+  return{n,nC:used.length,slots,rounds,games,rests:rounds-games,resting:n-slots,unusedCourts:list.length-used.length,partners:Math.max(0,n-1),used};
 }
 
 // How the rounds so far match the rules.
@@ -288,7 +315,7 @@ function report(S,rounds){
   const wanted=new Set((R.custom||[]).filter(x=>x.on!==false&&x.type==='together').map(x=>key(x.a,x.b)));
   let rep=0;for(const k in part)if(part[k]>1&&!wanted.has(k))rep+=part[k]-1;
   let orep=0;for(const k in opp)if(opp[k]>1)orep+=opp[k]-1;
-  if((S.format||'doubles')!=='singles')rows.push({ok:!rep,text:rep?'Повтори партнерів: '+rep:'Партнери не повторюються'});
+  if(rounds.some(r=>r.courts.some(c=>c.length===4)))rows.push({ok:!rep,text:rep?'Повтори партнерів: '+rep:'Партнери не повторюються'});
   rows.push({ok:!orep||!R.noRepeatOpp,text:orep?'Повтори суперників: '+orep:'Суперники не повторюються'});
   const ids=plist(S).filter(p=>p.here!==false).map(p=>p.id);
   if(rounds.some(r=>(r.rest||[]).length)&&ids.length){const rs=ids.map(id=>(T[id]||{rests:0}).rests),mn=Math.min(...rs),mx=Math.max(...rs);
@@ -323,8 +350,8 @@ const ICON={
 };
 
 // Firestore cannot store arrays inside arrays, so courts travel as {p:[…]}.
-const roundsOf=S=>(S&&S.rounds||[]).map(r=>({courts:(r.c||[]).map(x=>x.p),rest:r.rest||[],labels:r.labels||[],at:r.at||0}));
-const roundToDb=r=>({c:r.courts.map(p=>({p})),rest:r.rest||[],labels:r.labels||[],at:r.at||Date.now()});
+const roundsOf=S=>(S&&S.rounds||[]).map(r=>({courts:(r.c||[]).map(x=>x.p),rest:r.rest||[],labels:r.labels||[],fmts:r.f||[],at:r.at||0}));
+const roundToDb=r=>({c:r.courts.map(p=>({p})),rest:r.rest||[],labels:r.labels||[],f:r.fmts||[],at:r.at||Date.now()});
 
 let mode='home',sid=null,vid=null,S=null,V=null,unsub=null,tab='game',roundIdx=null,online=true,pending=false,viewTimer=null;
 const toast=t=>{const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('on'),2200)};
@@ -370,7 +397,7 @@ async function writeView(){
   if(!S||!S.viewId)return;
   const names={};for(const[id,p]of Object.entries(S.players||{}))names[id]=p.name||'?';
   const rs=roundsOf(S),nx=pickPlayers(S,rs);
-  try{await api.writeView(sid,S.viewId,{title:S.title||'',format:S.format||'doubles',names,rounds:S.rounds||[],nextRest:nx.courts?nx.rest:[],updated:Date.now()})}catch(e){}
+  try{await api.writeView(sid,S.viewId,{title:S.title||'',format:'per-court',names,rounds:S.rounds||[],nextRest:nx.courts?nx.rest:[],updated:Date.now()})}catch(e){}
 }
 async function roundTx(kind){
   const expect=(S.rounds||[]).length;
@@ -399,7 +426,7 @@ async function createGame(copyFrom){
   const players={};
   if(copyFrom)for(const[id,p]of Object.entries(copyFrom.players||{}))if(!p.gone)players[id]={name:p.name,here:true,g:p.g||null,lvl:p.lvl||0,o:p.o||0,next:'auto'};
   const data={viewId:v,seed:rid(8),created:Date.now(),title:'Гра · '+today(),
-    format:copyFrom?copyFrom.format||'doubles':'doubles',courts:copyFrom?copyFrom.courts||'1, 2, 3':'1, 2, 3',
+    format:copyFrom?copyFrom.format||'doubles':'doubles',courtFormats:copyFrom?copyFrom.courtFormats||{}:{},courts:copyFrom?copyFrom.courts||'1, 2, 3':'1, 2, 3',
     levels:copyFrom?!!copyFrom.levels:false,
     rules:copyFrom?JSON.parse(JSON.stringify(copyFrom.rules||{})):{noRepeatPartners:true,noRepeatOpp:false,strong:{on:false,thr:4,pri:'must'},gender:{on:false,pri:'mid'},custom:[]},
     plan:copyFrom?copyFrom.plan||{minutes:120,per:15}:{minutes:120,per:15},players,rounds:[]};
@@ -444,7 +471,10 @@ function courtsHTML(rd,names,me,levelsOf){
   return '<div class="courts">'+rd.courts.map((c,i)=>{
     const h=c.length/2,A=c.slice(0,h),B=c.slice(h),solo=h===1;
     const cell=id=>`<div class="${id===me?'me':''}">${esc(names(id))}</div>`;
-    let bal='';if(levelsOf){const d=A.reduce((s,x)=>s+levelsOf(x),0)-B.reduce((s,x)=>s+levelsOf(x),0);bal=`<span class="bal">${d===0?'рівно':'перевага '+Math.abs(d)}</span>`}
+    const varied=rd.fmts&&new Set(rd.fmts).size>1,bits=[];
+    if(varied&&rd.fmts[i])bits.push(FMT_LABEL[rd.fmts[i]]);
+    if(levelsOf){const d=A.reduce((s,x)=>s+levelsOf(x),0)-B.reduce((s,x)=>s+levelsOf(x),0);bits.push(d===0?'рівно':'перевага '+Math.abs(d))}
+    const bal=bits.length?`<span class="bal">${esc(bits.join(' · '))}</span>`:'';
     return`<div class="court"><div class="lbl"><span class="plate">Корт ${esc(rd.labels[i]??i+1)}</span>${bal}</div><div class="field"><div class="team${solo?' solo':''}">${A.map(cell).join('')}</div><div class="net"></div><div class="team${solo?' solo':''}">${B.map(cell).join('')}</div></div></div>`}).join('')+'</div>'+
     (rd.rest&&rd.rest.length?`<div class="restbox"><p class="label">Відпочивають</p><div class="chips">${rd.rest.map(id=>`<span class="chip${id===me?' me':''}">${esc(names(id))}</span>`).join('')}</div></div>`:'');
 }
@@ -465,7 +495,7 @@ function renderEdit(app){
   const title=`<header class="top"><div style="flex:1;min-width:0"><h1>${esc(S.title||'Гра')}</h1><div class="status"><i class="dot${online?'':' off'}"></i>${online?'Наживо':'Немає зʼєднання — зміни збережуться пізніше'}</div></div><button class="ibtn" id="shareBtn" aria-label="Поділитися">${ICON.share}</button></header>`;
   let body='',action='';
   if(tab==='game'){
-    const here=ps.filter(p=>p.here!==false),pk=pickPlayers(S,rs),pc=perCourt(S.format);
+    const here=ps.filter(p=>p.here!==false),pk=pickPlayers(S,rs),pc=Math.min(...courtList(S).map(c=>perCourt(c.fmt)));
     if(!ps.length){body=`<div class="empty" style="margin-top:20px"><b>Почнімо з гравців</b>Додайте, хто сьогодні грає.<div style="margin-top:14px"><button class="btn" data-go="players">Додати гравців</button></div></div>`}
     else{
       if(n){const i=roundIdx==null?n-1:roundIdx;body+=roundNav(n)+courtsHTML(rs[i],names,null,S.levels?id=>lvlOf(S,S.players[id]):null)}
@@ -498,7 +528,7 @@ function renderEdit(app){
 
 // ---------- players tab ----------
 function playersHTML(ps,rs){
-  const showG=S.format==='mixed'||(S.rules&&S.rules.gender&&S.rules.gender.on);
+  const showG=hasFmt(S,'mixed')||(S.rules&&S.rules.gender&&S.rules.gender.on);
   const here=ps.filter(p=>p.here!==false).length;
   const noG=showG?ps.filter(p=>p.here!==false&&!p.g).length:0;
   const sorted=ps.slice().sort((a,b)=>((a.here===false)-(b.here===false))||((a.o||0)-(b.o||0)));
@@ -554,17 +584,19 @@ function bindPlayers(ps,rs){
 // ---------- setup tab ----------
 function sw(id,on,label,sub){return`<div class="switch"><span>${label}${sub?`<small>${sub}</small>`:''}</span><button class="sw" role="switch" id="${id}" aria-checked="${!!on}" aria-label="${esc(label)}"></button></div>`}
 function setupHTML(rs){
-  const R=S.rules||{},pi=planInfo(S),fmt=S.format||'doubles',ps=plist(S);
+  const R=S.rules||{},pi=planInfo(S),ps=plist(S),cl=courtList(S),pairs=cl.some(c=>c.fmt!=='singles'),allFmt=cl.every(c=>c.fmt===cl[0].fmt)?cl[0].fmt:null;
   const games=Math.round(pi.games*10)/10,rests=Math.max(0,Math.round(pi.rests*10)/10);
   let partnerNote='';
-  if(fmt!=='singles'&&pi.n){partnerNote=games<=pi.partners?`Кожен зіграє ~${Math.ceil(games)} ігор — можна без повторів партнерів (можливих ${pi.partners}).`:`Ігор (~${Math.ceil(games)}) більше, ніж можливих партнерів (${pi.partners}) — повтори будуть.`}
-  if(fmt==='mixed'){const m=ps.filter(p=>p.here!==false&&p.g==='m').length,f=ps.filter(p=>p.here!==false&&p.g==='f').length;partnerNote=`Чоловіків ${m}, жінок ${f}. `+(m!==f?'Різна кількість: частина відпочиватиме частіше або будуть не мікст-пари.':'')}
+  if(pairs&&pi.n){partnerNote=games<=pi.partners?`Кожен зіграє ~${Math.ceil(games)} ігор — можна без повторів партнерів (можливих ${pi.partners}).`:`Ігор (~${Math.ceil(games)}) більше, ніж можливих партнерів (${pi.partners}) — повтори будуть.`}
+  if(hasFmt(S,'mixed')){const m=ps.filter(p=>p.here!==false&&p.g==='m').length,f=ps.filter(p=>p.here!==false&&p.g==='f').length;partnerNote=`Чоловіків ${m}, жінок ${f}. `+(m!==f?'Різна кількість: частина відпочиватиме частіше або будуть не мікст-пари.':'')}
   const custom=R.custom||[];
   return`<h2>Гра</h2><div class="card set">
     <div class="field2"><label for="title">Назва</label><input type="text" id="title" value="${esc(S.title||'')}"></div>
-    <div class="field2"><label>Формат</label><div class="seg" id="fmt">${[['doubles','Пари'],['mixed','Мікст'],['singles','Одиночки']].map(([k,l])=>`<button data-v="${k}" aria-pressed="${fmt===k}">${l}</button>`).join('')}</div></div>
     <div class="field2"><label for="courts">Номери кортів</label><div class="row" style="flex-wrap:nowrap"><input type="text" id="courts" value="${esc(S.courts||'')}" inputmode="numeric" placeholder="1, 2, 3"><button class="ibtn" id="cMinus" aria-label="Менше кортів">−</button><button class="ibtn" id="cPlus" aria-label="Більше кортів">+</button></div>
-      <p class="hint">${parseCourts(S.courts).length} ${parseCourts(S.courts).length===1?'корт':'корти'}${pi.unusedCourts>0&&pi.n?` · гравців вистачає на ${pi.nC}`:''}</p></div>
+      <p class="hint">${cl.length} ${cl.length===1?'корт':'корти'}${pi.unusedCourts>0&&pi.n?` · гравців вистачає на ${pi.nC}`:''}</p></div>
+    <div class="field2"><label>Формат</label><div class="seg" id="fmt">${[['doubles','Пари'],['mixed','Мікст'],['singles','Одиночки']].map(([k,l])=>`<button data-v="${k}" aria-pressed="${allFmt===k}">${l}</button>`).join('')}</div>
+      <p class="hint">${allFmt?'Для всіх кортів. Або виберіть окремо:':'Корти мають різні формати:'}</p>
+      <div class="clist">${cl.map(c=>`<div class="crow"><b>Корт ${esc(c.label)}</b><span class="seg mini" data-court="${esc(c.label)}" role="group" aria-label="Формат корту ${esc(c.label)}">${[['doubles','Пари'],['mixed','Мікст'],['singles','Один.']].map(([k,l])=>`<button data-v="${k}" aria-pressed="${c.fmt===k}">${l}</button>`).join('')}</span></div>`).join('')}</div></div>
   </div>
   <h2>Скільки раундів</h2><div class="card">
     <div class="row" style="justify-content:space-between"><span>Час гри</span><div class="stepper"><button class="ibtn" id="mMinus" aria-label="Менше часу">−</button><b>${fmtMin(S.plan&&S.plan.minutes||120)}</b><button class="ibtn" id="mPlus" aria-label="Більше часу">+</button></div></div>
@@ -574,18 +606,18 @@ function setupHTML(rs){
     ${rs.length?`<p class="hint">Зіграно раундів: ${rs.length} з ${pi.rounds}.</p>`:''}
   </div>
   <h2>Правила</h2><div class="card">
-    ${fmt!=='singles'?sw('swPart',R.noRepeatPartners!==false,'Не повторювати партнерів','Наскільки можливо'):''}
+    ${pairs?sw('swPart',R.noRepeatPartners!==false,'Не повторювати партнерів','Наскільки можливо'):''}
     ${sw('swOpp',!!R.noRepeatOpp,'Не повторювати суперників','Слабше правило: суперників менше варіантів')}
   </div>
   <h2>Розширене</h2><div class="card"><details class="adv" ${S.levels||custom.length||(R.gender&&R.gender.on)?'open':''}><summary>Рівні, пари, свої правила</summary>
     ${sw('swLvl',!!S.levels,'Рівні гравців','Для балансу команд. Гравці за своїм посиланням рівнів не бачать.')}
-    ${S.levels&&fmt!=='singles'?sw('swStrong',R.strong&&R.strong.on,'Сильні не в одній команді','Гравці з рівнем «'+LEVELS[((R.strong&&R.strong.thr)||4)-1]+'» і вище')+
+    ${S.levels&&pairs?sw('swStrong',R.strong&&R.strong.on,'Сильні не в одній команді','Гравці з рівнем «'+LEVELS[((R.strong&&R.strong.thr)||4)-1]+'» і вище')+
       (R.strong&&R.strong.on?`<div class="seg" id="thr" style="margin:4px 0 8px">${[4,5].map(t=>`<button data-v="${t}" aria-pressed="${((R.strong&&R.strong.thr)||4)===t}">${LEVELS[t-1]}+</button>`).join('')}</div>`:''):''}
-    ${fmt==='doubles'?sw('swGender',R.gender&&R.gender.on,'Чоловіча пара не проти жіночої','Мікст проти мікста, ч проти ч, ж проти ж'):''}
+    ${hasFmt(S,'doubles')?sw('swGender',R.gender&&R.gender.on,'Чоловіча пара не проти жіночої','Мікст проти мікста, ч проти ч, ж проти ж'):''}
     <p class="label" style="margin-top:14px">Свої правила</p>
     <ul class="rules">${custom.map((x,i)=>`<li><span>${esc(describe(S,x))}</span><button class="ibtn" style="border:0;background:transparent" data-rm="${i}" aria-label="Видалити правило">${ICON.x}</button></li>`).join('')||'<li class="hint" style="border:0;padding:0">Поки немає.</li>'}</ul>
     ${ps.length>=2?`<div class="stack" style="margin-top:10px">
-      <div class="seg" id="rType"><button data-v="together" aria-pressed="true">Разом</button>${fmt==='singles'?'':''}<button data-v="opponents" aria-pressed="false">Проти</button></div>
+      <div class="seg" id="rType"><button data-v="together" aria-pressed="true">Разом</button><button data-v="opponents" aria-pressed="false">Проти</button></div>
       <div class="row" style="flex-wrap:nowrap"><select id="rA">${ps.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select><select id="rB">${ps.map((p,i)=>`<option value="${esc(p.id)}"${i===1?' selected':''}>${esc(p.name)}</option>`).join('')}</select></div>
       <div class="seg" id="rHow"><button data-v="0-0" aria-pressed="false">Ніколи</button><button data-v="1-2" aria-pressed="true">1–2 рази</button><button data-v="3-3" aria-pressed="false">Часто (3)</button></div>
       <button class="btn" id="addRule">Додати правило</button></div>`:'<p class="hint">Додайте гравців, щоб створювати правила.</p>'}
@@ -605,7 +637,9 @@ const fmtMin=m=>m%60?Math.floor(m/60)+' год '+m%60+' хв':m/60+' год';
 function bindSetup(rs){
   const R=S.rules||{};
   $('title').onchange=e=>{const v=e.target.value.trim();if(v)patch({title:v})};
-  $('fmt').querySelectorAll('button').forEach(b=>b.onclick=()=>patch({format:b.dataset.v}));
+  $('fmt').querySelectorAll('button').forEach(b=>b.onclick=()=>patch({format:b.dataset.v,courtFormats:{}}));
+  document.querySelectorAll('[data-court]').forEach(g=>g.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+    const m={};for(const c of courtList(S))m[c.label]=c.fmt;m[g.dataset.court]=b.dataset.v;patch({courtFormats:m})}));
   $('courts').onchange=e=>patch({courts:parseCourts(e.target.value).join(', ')});
   const cl=parseCourts(S.courts);
   $('cMinus').onclick=()=>{if(cl.length>1)patch({courts:cl.slice(0,-1).join(', ')})};
@@ -641,7 +675,7 @@ function renderView(app){
   if(V===null){app.innerHTML='<main><p class="hint" style="padding:30px 0">Завантажую розклад…</p></main>';return}
   if(V===false){app.innerHTML='<main><div class="empty" style="margin-top:40px"><b>Розклад не знайдено</b>Перевірте посилання.</div></main>';return}
   const names=id=>(V.names&&V.names[id])||'?';
-  const rs=(V.rounds||[]).map(r=>({courts:(r.c||[]).map(x=>x.p),rest:r.rest||[],labels:r.labels||[]})),n=rs.length;
+  const rs=(V.rounds||[]).map(r=>({courts:(r.c||[]).map(x=>x.p),rest:r.rest||[],labels:r.labels||[],fmts:r.f||[]})),n=rs.length;
   const MK='courts.me.'+vid;let me=null;try{me=localStorage.getItem(MK)}catch(e){}
   const ids=Object.keys(V.names||{}).sort((a,b)=>names(a).localeCompare(names(b),'uk'));
   let meCard='';
@@ -649,7 +683,7 @@ function renderView(app){
     const last=rs[n-1],ci=last.courts.findIndex(c=>c.includes(me));
     if(ci>=0){const c=last.courts[ci],h=c.length/2,mine=c.slice(0,h).includes(me)?c.slice(0,h):c.slice(h),them=c.slice(0,h).includes(me)?c.slice(h):c.slice(0,h);
       const mate=mine.filter(x=>x!==me);
-      meCard=`<div class="me-card"><div class="sub" style="color:inherit;opacity:.7">Раунд ${n} · ${esc(names(me))}</div><div class="big">Корт ${esc(last.labels[ci]??ci+1)}</div><div style="margin-top:6px">${mate.length?'Партнер: '+esc(mate.map(names).join(', '))+'<br>':''}Суперники: ${esc(them.map(names).join(' і '))}</div></div>`}
+      meCard=`<div class="me-card"><div class="sub" style="color:inherit;opacity:.7">Раунд ${n} · ${esc(names(me))}</div><div class="big">Корт ${esc(last.labels[ci]??ci+1)}</div><div style="margin-top:6px">${mate.length?'Партнер: '+esc(mate.map(names).join(', '))+'<br>':''}${them.length>1?'Суперники':'Суперник (одиночка)'}: ${esc(them.map(names).join(' і '))}</div></div>`}
     else meCard=`<div class="me-card"><div class="sub" style="color:inherit;opacity:.7">Раунд ${n} · ${esc(names(me))}</div><div class="big">Відпочинок</div></div>`;
     if((V.nextRest||[]).includes(me))meCard+=`<p class="hint" style="margin:-6px 0 12px">Наступного раунду, найімовірніше, ${ci>=0?'відпочинок':'теж відпочинок'}.</p>`;
   }
