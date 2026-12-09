@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Розподіл по кортах</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* LAYOUT: one column — courts of the viewed round first, big button, then schedule; settings only in #admin */
+:root{
+--bg:#f4f6f2;--ink:#14201a;--mute:#5b6b62;--card:#fff;--line:#dce3dd;
+--court:#1f7a4a;--court2:#18653d;--acc:#f2d230;--accInk:#1b1a05;--warn:#c0392b;--good:#1f7a4a;
+--disp:"Barlow Condensed","Arial Narrow",sans-serif;--body:Inter,system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1712;--ink:#e8efe9;--mute:#97a89d;--card:#16211a;--line:#26342b;--warn:#ff7a6b;--good:#6fd49b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1712;--ink:#e8efe9;--mute:#97a89d;--card:#16211a;--line:#26342b;--warn:#ff7a6b;--good:#6fd49b;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 var(--body);overflow-x:clip}
+.wrap{max-width:1000px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font:700 36px/1.05 var(--disp);margin:0;text-wrap:balance}
+h2{font:700 24px/1.1 var(--disp);margin:0 0 10px}
+h3{font:700 19px/1.1 var(--disp);margin:16px 0 6px}
+h3:first-of-type{margin-top:0}
+.top{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.nav{display:flex;gap:8px;align-items:center}
+.nav button{min-width:44px;padding:0 12px}
+.rnd{color:var(--mute);font-weight:600;font-variant-numeric:tabular-nums}
+.courts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:14px}
+.court{background:var(--court);border-radius:10px;padding:10px;color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.15)}
+.court .lbl{font:700 18px var(--disp);margin:0 4px 6px;display:flex;justify-content:space-between;gap:8px}
+.court .lbl span{font-variant-numeric:tabular-nums;opacity:.9}
+.court .lbl .ok{color:var(--acc)}
+.field{border:2px solid rgba(255,255,255,.85);display:grid;grid-template-rows:1fr 6px 1fr;min-height:180px;background:var(--court2)}
+.half{display:grid;grid-template-columns:1fr 1fr auto}
+.half div{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:8px;font-weight:600;font-size:17px;overflow-wrap:anywhere;line-height:1.2}
+.half div small{font-weight:500;font-size:12px;opacity:.75}
+.half div:first-child{border-right:2px solid rgba(255,255,255,.6)}
+.half .sum{font:700 22px var(--disp);padding:0 10px;background:rgba(0,0,0,.18);font-variant-numeric:tabular-nums}
+.half div.pref{box-shadow:inset 0 0 0 2px var(--acc)}
+.net{background:repeating-linear-gradient(90deg,#fff 0 4px,transparent 4px 8px);opacity:.9}
+.empty{border:2px dashed var(--line);border-radius:10px;padding:28px;text-align:center;color:var(--mute)}
+.rest{margin-top:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:15px}
+.chip.must{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.chip.bad{border-color:var(--warn);color:var(--warn)}
+.bar{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 10px}
+button{font:600 16px var(--body);min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.go{background:var(--acc);color:var(--accInk);border-color:transparent;font-size:18px;flex:1 1 260px}
+button:focus-visible,textarea:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.summary{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 24px}
+.summary .chip b{font-variant-numeric:tabular-nums}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:14px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.stack{display:grid;gap:18px;align-content:start}
+textarea{width:100%;min-height:200px;font:16px/1.5 var(--body);padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);resize:vertical}
+textarea.short{min-height:96px}
+.row{display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap}
+input[type=number],input[type=text]{width:76px;font:16px var(--body);min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+input[type=text]{width:120px}
+.chk{display:flex;gap:10px;align-items:flex-start;margin-top:4px}
+.chk input{width:22px;height:22px;margin:2px 0 0;accent-color:var(--court);flex:none}
+.hint{color:var(--mute);font-size:14px;margin:6px 0 0}
+.tbl{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--mute);font-weight:500}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.sched td{font-size:14px}
+.sched tr.cur td{background:color-mix(in srgb,var(--acc) 18%,transparent)}
+.sched tr{cursor:pointer}
+.d0{color:var(--good);font-weight:600}.d1{color:var(--warn);font-weight:600}
+body:not(.admin) .adm{display:none!important}
+body:not(.admin) .grid2{grid-template-columns:minmax(0,1fr)}
+.box a{color:inherit;font-weight:600}
+.msg{color:var(--warn);font-weight:500;margin:8px 0 0}
+@media(max-width:700px){.grid2{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:no-preference){.court{animation:pop .35s ease both}@keyframes pop{from{opacity:0;transform:translateY(6px)}}}
+.note{color:var(--mute);font-size:14px;margin:0 0 12px}
+.draftbar{background:color-mix(in srgb,var(--acc) 22%,var(--card));border:1px solid var(--acc);border-radius:12px;padding:12px 14px;margin-bottom:14px}
+select{font:16px var(--body);min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);max-width:100%}
+select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.rules,.status{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.rules li,.status li{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.rules li .chk{margin:0;flex:1 1 220px;align-items:center}
+.rules li.off .chk span{opacity:.5;text-decoration:line-through}
+.status li span{flex:1 1 200px}
+.status li b{font-variant-numeric:tabular-nums}
+.status li.ok b{color:var(--good)}
+.status li.bad{border-color:var(--warn)}
+.status li.bad b{color:var(--warn)}
+button.x{min-width:44px;padding:0;font-size:20px;line-height:1}
+.ptable td{border-bottom:0;padding:3px 4px;vertical-align:middle}
+.ptable input[type=text]{width:100%;min-width:110px}
+.ptable input[type=number]{width:72px}
+.btn{display:inline-flex;align-items:center;font:600 16px var(--body);min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;text-decoration:none}
+.foot{display:flex;gap:10px;align-items:center;justify-content:flex-end;flex-wrap:wrap;margin-top:24px}
+body{margin:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>Розподіл по кортах</h1>
+    <div class="nav"><button id="prev" aria-label="Попередній раунд">‹</button><span class="rnd" id="rnd"></span><button id="next" aria-label="Наступний раунд">›</button></div>
+  </div>
+  <p class="note" id="state">Завантажую розклад…</p>
+  <div id="draftBar" class="draftbar" hidden>
+    <strong>Чернетка.</strong> Гравці її ще не бачать.
+    <div class="row"><button class="go" id="publish">Опублікувати для гравців</button><button id="again">Інший варіант</button><button id="discard">Скасувати</button></div>
+  </div>
+  <div id="board"></div>
+
+  <div class="grid2">
+    <div class="stack adm">
+      <div class="box">
+        <h2>Скласти розклад</h2>
+        <div class="row">
+          <label for="courtNums">Номери кортів</label><input type="text" id="courtNums" placeholder="2, 5, 6">
+          <label for="roundsN">Раундів</label><input type="number" id="roundsN" min="1" max="30">
+        </div>
+        <div class="row">
+          <label for="fromRound">Перерахувати з раунду</label><input type="number" id="fromRound" min="1" max="30" value="1">
+          <span class="hint">Раунди до нього лишаються як є (вже зіграні).</span>
+        </div>
+        <div class="row"><button class="go" id="gen">Скласти чернетку</button></div>
+        <p class="hint" id="genNote"></p>
+        <p class="msg" id="msg" hidden></p>
+      </div>
+      <div class="box">
+        <h2>Як виконуються правила</h2>
+        <p class="hint" id="statusFor"></p>
+        <ul class="status" id="status"></ul>
+      </div>
+      <div class="box">
+        <h2>Правила</h2>
+        <ul class="rules" id="rules"></ul>
+        <h3>Додати правило</h3>
+        <div class="row">
+          <label for="rType">Тип</label>
+          <select id="rType">
+            <option value="together">Грають разом (в одній команді)</option>
+            <option value="opponents">Грають один проти одного</option>
+            <option value="strong">Сильні не в одній команді</option>
+            <option value="gender">Ч-пара не грає проти Ж-пари</option>
+            <option value="court">Гравець завжди на корті</option>
+          </select>
+        </div>
+        <div class="row" id="fPlayers"><select id="rA" aria-label="Гравець 1"></select><span id="fPlus">+</span><select id="rB" aria-label="Гравець 2"></select></div>
+        <div class="row" id="fRange"><label for="rMin">Разів від</label><input type="number" id="rMin" min="0" max="30" value="1"><label for="rMax">до</label><input type="number" id="rMax" min="0" max="30" value="2"><span class="hint">0–0 = ніколи</span></div>
+        <div class="row" id="fThr"><label for="rThr">Рейтинг від</label><input type="number" id="rThr" min="0" max="100" step="0.5" value="8"></div>
+        <div class="row" id="fCourt"><label for="rCourt">Корт</label><select id="rCourt"></select></div>
+        <div class="row"><label for="rPri">Пріоритет</label><select id="rPri"></select><button id="addRule">Додати</button></div>
+      </div>
+      <div class="box">
+        <h2>Гравці</h2>
+        <div class="tbl"><table class="ptable"><thead><tr><th>Ім'я</th><th class="n">Рейтинг</th><th>Стать</th><th></th></tr></thead><tbody id="ptable"></tbody></table></div>
+        <div class="row"><button id="addPlayer">+ Гравець</button><span class="hint" id="pcount"></span></div>
+        <p class="hint" id="saveNote"></p>
+        <div class="row"><button id="cfgExport">Зберегти копію налаштувань</button><label class="btn" for="cfgFile">Завантажити з файлу</label><input type="file" id="cfgFile" accept=".json,application/json" hidden></div>
+      </div>
+    </div>
+    <div class="stack">
+      <div class="box">
+        <h2 id="schedTitle">Розклад</h2>
+        <div class="tbl"><table class="sched"><thead><tr><th>#</th><th>Матчі</th></tr></thead><tbody id="sched"></tbody></table></div>
+      </div>
+      <p class="hint adm">Гравці бачать лише опублікований розклад: імена й корти. Рейтинги, стать і правила бачать тільки адміністратори (вхід через Google).</p>
+    </div>
+  </div>
+  <div class="foot"><span class="hint" id="loginNote"></span><span class="hint adm" id="who"></span><button id="login" hidden>Вхід для адміністратора</button><button id="logout" hidden>Вийти</button></div>
+</div>
+
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import {getFirestore,doc as fsDoc,getDoc,setDoc,onSnapshot as fsOnSnapshot} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import {getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import firebaseConfig from './firebase-config.js';
+(()=>{
+const $=id=>document.getElementById(id);
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Number.isInteger(n)?String(n):Number(n).toFixed(1);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const uid=()=>Math.random().toString(36).slice(2,10);
+
+//#algo
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const key=(a,b)=>a<b?a+'|'+b:b+'|'+a;
+const PRI={must:5000,high:1500,mid:600,low:150};
+// Balance is always on: 1 rating point = 400, squared term spreads imbalance across courts.
+const W={diff:400,diffSq:50,repeat:12,opp:2};
+const teamType=(G,x,y)=>G[x]&&G[y]?(G[x]===G[y]?G[x]:'x'):'?';
+const parseCourts=t=>{const a=String(t||'').split(/[\s,;]+/).filter(Boolean);return a.length?a:['1','2','3']};
+function prep(C){
+  const R={},G={};for(const p of C.players){R[p.name]=+p.r||0;G[p.name]=p.g||null}
+  const has=n=>R[n]!==undefined;
+  const on=(C.rules||[]).filter(r=>r&&r.on!==false);
+  const tog=on.filter(r=>r.type==='together'&&has(r.a)&&has(r.b)&&r.a!==r.b);
+  const opps=on.filter(r=>r.type==='opponents'&&has(r.a)&&has(r.b)&&r.a!==r.b);
+  const strong=on.filter(r=>r.type==='strong'&&+r.thr>0);
+  const gender=on.find(r=>r.type==='gender')||null;
+  const court=on.filter(r=>r.type==='court'&&has(r.a)).map(r=>Object.assign({},r,{idx:C.courtLabels.indexOf(String(r.court))})).filter(r=>r.idx>=0&&r.idx<C.courts);
+  return{R,G,tog,opps,strong,gender,court,togSet:new Set(tog.map(r=>key(r.a,r.b))),oppSet:new Set(opps.map(r=>key(r.a,r.b)))};
+}
+function stat(rounds,p){
+  let games=0,streak=0,counting=true;
+  for(let i=rounds.length-1;i>=0;i--){const r=rounds[i],played=r.courts.some(c=>c.includes(p));if(played)games++;if(counting){if(!played)streak++;else counting=false}}
+  return{games,streak};
+}
+function history(rounds){
+  const part={},opp={};
+  for(const r of rounds)for(const c of r.courts){
+    part[key(c[0],c[1])]=(part[key(c[0],c[1])]||0)+1;part[key(c[2],c[3])]=(part[key(c[2],c[3])]||0)+1;
+    for(const a of[c[0],c[1]])for(const b of[c[2],c[3]])opp[key(a,b)]=(opp[key(a,b)]||0)+1;
+  }
+  return{part,opp};
+}
+function makeRound(rounds,C,P){
+  const ps=C.players.map(p=>p.name),courts=Math.min(C.courts,Math.floor(ps.length/4));
+  if(courts<1)return null;
+  const slots=courts*4,info=Object.fromEntries(ps.map(p=>[p,stat(rounds,p)]));
+  const order=shuffle(ps).sort((a,b)=>(info[b].streak-info[a].streak)||(info[a].games-info[b].games));
+  const play=order.slice(0,slots),rest=order.slice(slots),inPlay=new Set(play);
+  const {part,opp}=history(rounds);
+  const r=rounds.length,N=Math.max(C.nRounds,r+1),f=(r+1)/N;
+  const liveT=P.tog.filter(x=>inPlay.has(x.a)&&inPlay.has(x.b)),liveO=P.opps.filter(x=>inPlay.has(x.a)&&inPlay.has(x.b));
+  const gw=P.gender?(PRI[P.gender.pri]||PRI.mid):0;
+  const range=(list,cnt,now)=>{let s=0;for(const x of list){const k=key(x.a,x.b),after=(cnt[k]||0)+(now.has(k)?1:0),lo=x.min*f,hi=x.max*f,d=after<lo?lo-after:after>hi?after-hi:0;s+=(PRI[x.pri]||PRI.high)*d*d}return s};
+  function score(a){
+    let sc=0;const tg=new Set(),og=new Set();
+    for(let i=0;i<courts;i++){
+      const c0=a[i*4],c1=a[i*4+1],c2=a[i*4+2],c3=a[i*4+3];
+      const dd=Math.abs(P.R[c0]+P.R[c1]-P.R[c2]-P.R[c3]);sc+=W.diff*dd+W.diffSq*dd*dd;
+      if(gw){const t1=teamType(P.G,c0,c1),t2=teamType(P.G,c2,c3);
+        if((t1==='m'&&t2==='f')||(t1==='f'&&t2==='m'))sc+=gw;else if(t1!==t2&&t1!=='?'&&t2!=='?')sc+=gw/10}
+      for(const s of P.strong){const w=PRI[s.pri]||PRI.must;if(P.R[c0]>=s.thr&&P.R[c1]>=s.thr)sc+=w;if(P.R[c2]>=s.thr&&P.R[c3]>=s.thr)sc+=w}
+      for(const[x,y]of[[c0,c1],[c2,c3]]){const k=key(x,y);if(P.togSet.has(k))tg.add(k);else{const n=part[k]||0;sc+=W.repeat*n*(n+1)}}
+      for(const x of[c0,c1])for(const y of[c2,c3]){const k=key(x,y);sc+=W.opp*(opp[k]||0);if(P.oppSet.has(k))og.add(k)}
+    }
+    for(const c of P.court){const i=a.indexOf(c.a);if(i>=0&&(i>>2)!==c.idx)sc+=PRI[c.pri]||PRI.high}
+    return sc+range(liveT,part,tg)+range(liveO,opp,og);
+  }
+  let best=null,bestSc=Infinity;
+  for(let t=0;t<30;t++){
+    const a=shuffle(play);let sc=score(a),improved=true;
+    while(improved){
+      improved=false;
+      for(let i=0;i<slots;i++)for(let j=i+1;j<slots;j++){
+        if((i>>2)===(j>>2)&&((i&2)===(j&2)))continue;
+        [a[i],a[j]]=[a[j],a[i]];const s2=score(a);
+        if(s2<sc-1e-9){sc=s2;improved=true}else{[a[i],a[j]]=[a[j],a[i]]}
+      }
+    }
+    if(sc<bestSc){bestSc=sc;best=a.slice()}
+  }
+  const cs=[];for(let i=0;i<courts;i++)cs.push(best.slice(i*4,i*4+4));
+  return{courts:cs,rest,sc:bestSc};
+}
+function makeSchedule(prefix,C){
+  const P=prep(C),rounds=prefix.map(r=>({courts:r.courts,rest:r.rest||[]}));let total=0;
+  while(rounds.length<C.nRounds){const m=makeRound(rounds,C,P);if(!m)break;total+=m.sc;rounds.push({courts:m.courts,rest:m.rest})}
+  return{rounds,total};
+}
+// What actually happened in a schedule, rule by rule.
+function evaluate(rounds,C){
+  const P=prep(C),{part,opp}=history(rounds);let matches=0,tot=0,maxd=0,mvf=0,same=0;const strongHits=P.strong.map(()=>0),courtHits=P.court.map(()=>[0,0]);
+  for(const r of rounds){r.courts.forEach((c,i)=>{matches++;const d=Math.abs(P.R[c[0]]+P.R[c[1]]-P.R[c[2]]-P.R[c[3]]);if(!isNaN(d)){tot+=d;maxd=Math.max(maxd,d)}
+    const t1=teamType(P.G,c[0],c[1]),t2=teamType(P.G,c[2],c[3]);if((t1==='m'&&t2==='f')||(t1==='f'&&t2==='m'))mvf++;if(t1===t2&&t1!=='?')same++;
+    P.strong.forEach((s,j)=>{if(P.R[c[0]]>=s.thr&&P.R[c[1]]>=s.thr)strongHits[j]++;if(P.R[c[2]]>=s.thr&&P.R[c[3]]>=s.thr)strongHits[j]++});
+  });
+  P.court.forEach((x,j)=>{const i=r.courts.findIndex(q=>q.includes(x.a));if(i>=0){courtHits[j][1]++;if(i===x.idx)courtHits[j][0]++}})}
+  const rows=[];
+  for(const x of P.tog){const n=part[key(x.a,x.b)]||0;rows.push({id:x.id,ok:n>=x.min&&n<=x.max,text:n+' з '+rounds.length})}
+  for(const x of P.opps){const n=opp[key(x.a,x.b)]||0;rows.push({id:x.id,ok:n>=x.min&&n<=x.max,text:n+' разів'})}
+  P.strong.forEach((s,j)=>rows.push({id:s.id,ok:!strongHits[j],text:strongHits[j]?'порушено '+strongHits[j]+' раз':'жодного разу разом'}));
+  if(P.gender)rows.push({id:P.gender.id,ok:!mvf,text:'Ч проти Ж: '+mvf+' · однакові пари: '+same+' з '+matches});
+  P.court.forEach((x,j)=>rows.push({id:x.id,ok:courtHits[j][0]===courtHits[j][1],text:courtHits[j][0]+' з '+courtHits[j][1]+' раундів'}));
+  return{matches,tot,maxd,rows};
+}
+//#end
+
+// ---------- describing rules ----------
+const PRI_LABEL={must:'обовʼязково',high:'дуже важливо',mid:'важливо',low:'бажано'};
+const rng=(a,b)=>a===b?String(a):a+'–'+b;
+function describe(r){
+  switch(r.type){
+    case'together':return +r.max===0?`${r.a} і ${r.b} не грають разом`:`${r.a} + ${r.b} грають разом ${rng(r.min,r.max)} раз(и)`;
+    case'opponents':return +r.max===0?`${r.a} і ${r.b} не грають один проти одного`:`${r.a} проти ${r.b}: ${rng(r.min,r.max)} раз(и)`;
+    case'strong':return`Гравці з рейтингом від ${fmt(+r.thr)} не в одній команді`;
+    case'gender':return'Чоловіча пара не грає проти жіночої (мікст проти мікста, ч проти ч, ж проти ж)';
+    case'court':return`${r.a} завжди на корті ${r.court}`;
+  }
+  return'Невідоме правило';
+}
+
+// ---------- state ----------
+let db=null,isAdmin=false,CFG=null,PUB=null,DRAFT=null,view=0;
+let dirty=false,saving=false,saveTimer=null,genBusy=false;
+function cfgForAlgo(){
+  const labels=parseCourts(CFG.courtNums);
+  return{players:CFG.players.filter(p=>p.name&&p.name.trim()).map(p=>({name:p.name.trim(),r:+p.r||0,g:p.g||null})),courts:labels.length,courtLabels:labels,nRounds:Math.max(1,+CFG.nRounds||8),rules:CFG.rules||[]};
+}
+const shown=()=>DRAFT||PUB;
+
+// ---------- rendering: board + schedule (everyone) ----------
+function render(){
+  const s=shown(),rounds=s?s.rounds:[],labels=s?s.courts:[];
+  $('draftBar').hidden=!DRAFT;
+  view=Math.max(0,Math.min(view,rounds.length-1));
+  $('rnd').textContent=rounds.length?'Раунд '+(view+1)+' / '+rounds.length:'';
+  $('prev').disabled=!rounds.length||view===0;$('next').disabled=!rounds.length||view>=rounds.length-1;
+  const A=isAdmin&&CFG?prep(cfgForAlgo()):null;
+  const cell=p=>`<div>${esc(p)}${A&&A.R[p]!==undefined?`<small>${fmt(A.R[p])}${A.G[p]?' · '+(A.G[p]==='f'?'ж':'ч'):''}</small>`:''}</div>`;
+  const sum=(x,y)=>A?(A.R[x]??0)+(A.R[y]??0):null;
+  const r=rounds[view];
+  if(!r){$('board').innerHTML=s?'':'<div class="empty">'+(isAdmin?'Розклад ще не опубліковано. Складіть чернетку нижче.':'Розклад ще не опубліковано.')+'</div>'}
+  else{
+    $('board').innerHTML='<div class="courts">'+r.courts.map((q,i)=>{
+      const a=sum(q[0],q[1]),b=sum(q[2],q[3]),d=A?Math.abs(a-b):0;
+      const lbl=A?`<span class="${d===0?'ok':''}">${d===0?'рівно':'різниця '+fmt(d)}</span>`:'';
+      const sc=v=>A?`<div class="sum">${fmt(v)}</div>`:'';
+      return`<div class="court"><div class="lbl">Корт ${esc(labels[i]??i+1)}${lbl}</div><div class="field"><div class="half">${cell(q[0])}${cell(q[1])}${sc(a)}</div><div class="net"></div><div class="half">${cell(q[2])}${cell(q[3])}${sc(b)}</div></div></div>`}).join('')+'</div>'+
+      (r.rest&&r.rest.length?'<div class="rest"><strong>Відпочивають:</strong> '+r.rest.map(p=>`<span class="chip">${esc(p)}</span>`).join('')+'</div>':'');
+  }
+  $('schedTitle').textContent=DRAFT?'Розклад (чернетка)':'Розклад';
+  $('sched').innerHTML=rounds.map((rd,i)=>`<tr data-i="${i}" class="${i===view?'cur':''}"><td>${i+1}</td><td>${rd.courts.map((q,j)=>`К${esc(labels[j]??j+1)}: ${esc(q[0])}+${esc(q[1])} vs ${esc(q[2])}+${esc(q[3])}`).join('<br>')}${rd.rest&&rd.rest.length?'<br><span class="hint">відпочивають: '+rd.rest.map(esc).join(', ')+'</span>':''}</td></tr>`).join('')||'<tr><td colspan="2" class="hint">Поки порожньо</td></tr>';
+  if(isAdmin&&CFG)renderStatus();
+}
+$('prev').addEventListener('click',()=>{view--;render()});
+$('next').addEventListener('click',()=>{view++;render()});
+$('sched').addEventListener('click',e=>{const tr=e.target.closest('tr[data-i]');if(tr){view=+tr.dataset.i;render();window.scrollTo({top:0,behavior:'smooth'})}});
+
+// ---------- admin: status ----------
+function renderStatus(){
+  const s=shown();
+  if(!s||!s.rounds.length){$('statusFor').textContent='Ще немає розкладу.';$('status').innerHTML='';return}
+  const C=cfgForAlgo(),ev=evaluate(s.rounds,C),byId=Object.fromEntries((CFG.rules||[]).map(r=>[r.id,r]));
+  $('statusFor').textContent=(DRAFT?'Чернетка':'Опублікований розклад')+' за поточними правилами:';
+  $('status').innerHTML=`<li><span>Баланс: сумарна похибка ${fmt(ev.tot)} на ${ev.matches} матчів, найбільша ${fmt(ev.maxd)}</span></li>`+
+    ev.rows.map(x=>`<li class="${x.ok?'ok':'bad'}"><span>${esc(describe(byId[x.id]||{}))}</span><b>${x.ok?'✓':'✗'} ${esc(x.text)}</b></li>`).join('');
+}
+
+// ---------- admin: players ----------
+function renderPlayers(){
+  if(document.activeElement&&$('ptable').contains(document.activeElement))return;
+  $('ptable').innerHTML=CFG.players.map((p,i)=>`<tr data-i="${i}"><td><input type="text" class="pn" id="pn${i}" value="${esc(p.name)}" aria-label="Ім'я"></td><td class="n"><input type="number" class="pr" id="pr${i}" step="0.5" min="0" value="${esc(p.r)}" aria-label="Рейтинг"></td><td><select class="pg" id="pg${i}" aria-label="Стать"><option value="m"${p.g==='m'?' selected':''}>ч</option><option value="f"${p.g==='f'?' selected':''}>ж</option><option value=""${!p.g?' selected':''}>—</option></select></td><td><button class="x" data-del="${i}" aria-label="Видалити ${esc(p.name)}">×</button></td></tr>`).join('');
+  $('pcount').textContent=CFG.players.length+' гравців';
+}
+$('ptable').addEventListener('input',e=>{
+  const tr=e.target.closest('tr[data-i]');if(!tr)return;const p=CFG.players[+tr.dataset.i];
+  if(e.target.classList.contains('pn')){const old=p.name,nw=e.target.value;p.name=nw;
+    for(const r of CFG.rules){if(r.a===old)r.a=nw;if(r.b===old)r.b=nw}}
+  if(e.target.classList.contains('pr'))p.r=parseFloat(e.target.value)||0;
+  changed({players:false});
+});
+$('ptable').addEventListener('change',e=>{
+  const tr=e.target.closest('tr[data-i]');if(!tr)return;const p=CFG.players[+tr.dataset.i];
+  if(e.target.classList.contains('pg')){p.g=e.target.value||null;changed()}
+  if(e.target.classList.contains('pn'))changed();
+});
+$('ptable').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;
+  const p=CFG.players[+b.dataset.del];CFG.players.splice(+b.dataset.del,1);
+  const left=CFG.rules.length;CFG.rules=CFG.rules.filter(r=>r.a!==p.name&&r.b!==p.name);
+  if(CFG.rules.length<left)showMsg('Разом з гравцем видалено правила, де він згадувався.');
+  renderPlayers();changed()});
+$('addPlayer').addEventListener('click',()=>{CFG.players.push({name:'',r:6,g:null});renderPlayers();changed({players:false});const i=CFG.players.length-1;$('pn'+i).focus()});
+
+// ---------- admin: rules ----------
+function playerOptions(sel){const v=sel.value;sel.innerHTML=CFG.players.filter(p=>p.name).map(p=>`<option>${esc(p.name)}</option>`).join('');if(v)sel.value=v}
+function renderRules(){
+  $('rules').innerHTML=(CFG.rules||[]).map(r=>`<li data-id="${esc(r.id)}" class="${r.on===false?'off':''}"><label class="chk"><input type="checkbox" data-on${r.on===false?'':' checked'} aria-label="Увімкнено"><span>${esc(describe(r))}</span></label><select data-pri aria-label="Пріоритет">${Object.entries(PRI_LABEL).map(([k,v])=>`<option value="${k}"${r.pri===k?' selected':''}>${v}</option>`).join('')}</select><button class="x" data-rm aria-label="Видалити правило">×</button></li>`).join('')||'<li class="hint">Правил немає: тільки баланс сил.</li>';
+  playerOptions($('rA'));playerOptions($('rB'));
+  const cl=parseCourts(CFG.courtNums),cv=$('rCourt').value;$('rCourt').innerHTML=cl.map(c=>`<option>${esc(c)}</option>`).join('');if(cv)$('rCourt').value=cv;
+}
+$('rules').addEventListener('change',e=>{const li=e.target.closest('li[data-id]');if(!li)return;const r=CFG.rules.find(x=>x.id===li.dataset.id);if(!r)return;
+  if(e.target.hasAttribute('data-on'))r.on=e.target.checked;if(e.target.hasAttribute('data-pri'))r.pri=e.target.value;renderRules();changed()});
+$('rules').addEventListener('click',e=>{if(!e.target.closest('[data-rm]'))return;const li=e.target.closest('li[data-id]');CFG.rules=CFG.rules.filter(x=>x.id!==li.dataset.id);renderRules();changed()});
+$('rPri').innerHTML=Object.entries(PRI_LABEL).map(([k,v])=>`<option value="${k}"${k==='high'?' selected':''}>${v}</option>`).join('');
+function formShow(){const t=$('rType').value;
+  $('fPlayers').hidden=!['together','opponents','court'].includes(t);$('rB').hidden=$('fPlus').hidden=t==='court';
+  $('fRange').hidden=!['together','opponents'].includes(t);$('fThr').hidden=t!=='strong';$('fCourt').hidden=t!=='court';
+  $('rPri').value=t==='strong'?'must':t==='gender'?'mid':'high'}
+$('rType').addEventListener('change',formShow);
+function validRule(x){
+  const names=new Set(CFG.players.map(p=>p.name));const r={id:uid(),type:x.type,pri:PRI[x.pri]?x.pri:'high',on:true};
+  if(x.type==='together'||x.type==='opponents'){if(!names.has(x.a)||!names.has(x.b)||x.a===x.b)return null;r.a=x.a;r.b=x.b;let mn=Math.max(0,Math.round(+x.min||0)),mx=Math.max(0,Math.round(+x.max||0));if(mx<mn)[mn,mx]=[mx,mn];r.min=mn;r.max=mx}
+  else if(x.type==='strong'){if(!(+x.thr>0))return null;r.thr=+x.thr}
+  else if(x.type==='gender'){}
+  else if(x.type==='court'){if(!names.has(x.a)||!parseCourts(CFG.courtNums).includes(String(x.court)))return null;r.a=x.a;r.court=String(x.court)}
+  else return null;
+  return r;
+}
+function addRule(r){CFG.rules.push(r);renderRules();changed();showMsg('Правило додано. Складіть нову чернетку, щоб його врахувати.')}
+$('addRule').addEventListener('click',()=>{
+  const t=$('rType').value,r=validRule({type:t,a:$('rA').value,b:$('rB').value,min:$('rMin').value,max:$('rMax').value,thr:$('rThr').value,court:$('rCourt').value,pri:$('rPri').value});
+  if(!r){showMsg('Перевірте поля: потрібні два різні гравці або правильне число.');return}
+  if(t==='gender'&&CFG.rules.some(x=>x.type==='gender')){showMsg('Таке правило вже є.');return}
+  addRule(r)});
+
+// ---------- admin: settings ----------
+$('courtNums').addEventListener('input',e=>{CFG.courtNums=e.target.value;renderRules();changed({players:false})});
+$('roundsN').addEventListener('input',e=>{const v=parseInt(e.target.value,10);if(v>0){CFG.nRounds=v;changed({players:false})}});
+
+// ---------- admin: saving ----------
+function changed(o){dirty=true;$('saveNote').textContent='Зберігаю…';clearTimeout(saveTimer);saveTimer=setTimeout(save,700);render()}
+async function save(){
+  if(saving){clearTimeout(saveTimer);saveTimer=setTimeout(save,400);return}
+  saving=true;const body=clone(CFG);
+  try{await db.doc('admin/config').set(body);$('saveNote').textContent='Збережено.';if(JSON.stringify(body)===JSON.stringify(CFG))dirty=false}
+  catch(e){$('saveNote').textContent='Не вдалося зберегти ('+(e&&e.code||'помилка')+'). Зміни лишилися на екрані, спробуйте ще раз змінити поле.'}
+  finally{saving=false}
+}
+function showMsg(t){const m=$('msg');m.textContent=t;m.hidden=!t}
+
+// ---------- admin: generate / publish ----------
+async function generate(){
+  if(genBusy)return;const C=cfgForAlgo();
+  if(C.players.length<4){showMsg('Потрібно щонайменше 4 гравці з іменами.');return}
+  const base=(PUB&&PUB.rounds)||[],from=Math.max(1,Math.min(parseInt($('fromRound').value,10)||1,C.nRounds));
+  const prefix=base.slice(0,from-1).filter(r=>r.courts.every(c=>c.every(n=>C.players.some(p=>p.name===n))));
+  genBusy=true;$('gen').disabled=$('again').disabled=true;let best=null;const tries=6;
+  for(let t=0;t<tries;t++){
+    $('genNote').textContent='Рахую варіант '+(t+1)+' з '+tries+'…';
+    await new Promise(r=>setTimeout(r,15));
+    const s=makeSchedule(prefix,C);if(!best||s.total<best.total)best=s;
+  }
+  DRAFT={courts:C.courtLabels.slice(0,best.rounds[0]?best.rounds[0].courts.length:C.courts),rounds:best.rounds};view=prefix.length;
+  genBusy=false;$('gen').disabled=$('again').disabled=false;
+  $('genNote').textContent=prefix.length?'Раунди 1–'+prefix.length+' взято з опублікованого розкладу.':'';showMsg('');render();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+$('gen').addEventListener('click',generate);$('again').addEventListener('click',generate);
+$('discard').addEventListener('click',()=>{DRAFT=null;view=0;render()});
+$('publish').addEventListener('click',async()=>{
+  if(!DRAFT)return;const b=$('publish');b.disabled=true;b.textContent='Публікую…';
+  const body={courts:DRAFT.courts,rounds:DRAFT.rounds.map(r=>({courts:r.courts,rest:r.rest||[]})),publishedAt:Date.now()};
+  try{await db.doc('public/schedule').set(body);PUB=body;DRAFT=null;showMsg('Опубліковано. Гравці вже бачать новий розклад.')}
+  catch(e){showMsg('Не вдалося опублікувати ('+(e&&e.code||'помилка')+'). Спробуйте ще раз.')}
+  finally{b.disabled=false;b.textContent='Опублікувати для гравців';render()}
+});
+
+// ---------- admin: backup ----------
+$('cfgExport').addEventListener('click',()=>{
+  const url=URL.createObjectURL(new Blob([JSON.stringify(CFG,null,1)],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download='courts-settings.json';document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),2000);
+});
+$('cfgFile').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const d=JSON.parse(await f.text());if(!Array.isArray(d.players))throw 0;applyCfg(d);changed();showMsg('Налаштування завантажено з файлу і збережено.')}
+  catch(x){showMsg('Це не схоже на файл налаштувань.')}
+});
+
+// ---------- admin: load config ----------
+function applyCfg(data){
+  CFG={players:Array.isArray(data.players)?data.players:[],rules:Array.isArray(data.rules)?data.rules:[],courtNums:data.courtNums||'1, 2, 3',nRounds:+data.nRounds||8};
+  if(!$('courtNums').matches(':focus'))$('courtNums').value=CFG.courtNums;
+  if(!$('roundsN').matches(':focus'))$('roundsN').value=CFG.nRounds;
+  renderPlayers();renderRules();formShow();render();
+}
+let unsubCfg=null;
+function startAdmin(){
+  if(unsubCfg)return;
+  document.body.classList.add('admin');
+  let first=true;
+  unsubCfg=db.doc('admin/config').onSnapshot(s=>{
+    if(dirty||saving)return; // keep local edits on screen until saved
+    if(s.exists)applyCfg(s.data());
+    else if(!s.metadata.fromCache&&first){applyCfg({});$('saveNote').textContent='Налаштувань ще немає: додайте гравців.'}
+    if(!s.metadata.fromCache)first=false;
+  },e=>{$('saveNote').textContent='Налаштування недоступні ('+e.code+').'});
+}
+
+// ---------- start ----------
+const configured=firebaseConfig&&firebaseConfig.apiKey&&!/ВСТАВ/.test(firebaseConfig.apiKey);
+if(!configured){$('state').textContent='Сайт ще не налаштовано: заповніть firebase-config.js.';return}
+const app=initializeApp(firebaseConfig),fs=getFirestore(app),auth=getAuth(app);
+// Small wrapper so the rest of the page keeps the same db.doc(path) calls.
+db={doc:p=>{const r=fsDoc(fs,...p.split('/'));return{
+  set:d=>setDoc(r,d),
+  get:()=>getDoc(r),
+  onSnapshot:(f,e)=>fsOnSnapshot(r,{includeMetadataChanges:true},s=>f({exists:s.exists(),data:()=>s.data(),metadata:s.metadata}),e)}}};
+
+const timer=setTimeout(()=>{$('state').textContent=PUB?'Можливо, розклад не найсвіжіший: немає зʼєднання.':'Не вдається завантажити розклад. Перевірте зʼєднання.'},10000);
+db.doc('public/schedule').onSnapshot(s=>{
+  if(!s.metadata.fromCache)clearTimeout(timer);
+  PUB=s.exists?clone(s.data()):null;
+  if(PUB&&!Array.isArray(PUB.rounds))PUB=null;
+  $('state').textContent=PUB&&PUB.publishedAt?'Оновлено '+new Date(PUB.publishedAt).toLocaleString('uk-UA',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}):(s.metadata.fromCache?'Завантажую розклад…':'');
+  render();
+},e=>{clearTimeout(timer);$('state').textContent='Розклад недоступний ('+(e&&e.code||'помилка')+').'});
+
+// The login button shows only at …/#admin, so players never see it.
+const wantAdmin=()=>location.hash==='#admin';
+$('login').hidden=!wantAdmin();
+window.addEventListener('hashchange',()=>{if(!isAdmin)$('login').hidden=!wantAdmin()});
+$('login').addEventListener('click',async()=>{
+  $('loginNote').textContent='';
+  try{await signInWithPopup(auth,new GoogleAuthProvider())}
+  catch(e){if(e&&e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request')$('loginNote').textContent='Не вдалося увійти ('+(e&&e.code||'помилка')+').'}
+});
+$('logout').addEventListener('click',()=>signOut(auth));
+onAuthStateChanged(auth,async u=>{
+  if(!u){
+    if(unsubCfg){unsubCfg();unsubCfg=null}
+    isAdmin=false;DRAFT=null;CFG=null;document.body.classList.remove('admin');
+    $('logout').hidden=true;$('login').hidden=!wantAdmin();$('who').textContent='';render();return;
+  }
+  try{
+    await db.doc('admin/config').get(); // the database refuses this for anyone who is not an admin
+    isAdmin=true;$('login').hidden=true;$('logout').hidden=false;$('who').textContent=u.email||'';$('loginNote').textContent='';
+    startAdmin();render();
+  }catch(e){
+    $('loginNote').textContent='Акаунт '+(u.email||'')+' не має доступу до налаштувань.';
+    await signOut(auth);
+  }
+});
+})();
+</script>
+</body>
+</html>
