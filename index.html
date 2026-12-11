@@ -254,6 +254,12 @@ function arrange(S,rounds,play,fmts,rand){
   const cTset=new Set(cT.map(x=>key(x.a,x.b)));
   const tt=(x,y)=>{const a=G(x),b=G(y);return a&&b?(a===b?a:'x'):'?'};
   const sing=id=>(T[id]&&T[id].singles)||0;
+  // "Sometimes men's and women's pairs": reward MM v MM and FF v FF on pair courts,
+  // less for players who already had one, so it comes up now and then for everyone.
+  const same=!!(R.sameGender&&R.sameGender.on),homN={},homLast=new Set();
+  if(same)rounds.forEach((rd,ri)=>{for(const c of rd.courts)if(c.length===4){
+    const t1=tt(c[0],c[1]),t2=tt(c[2],c[3]);if(t1===t2&&(t1==='m'||t1==='f'))for(const id of c){homN[id]=(homN[id]||0)+1;if(ri===rounds.length-1)homLast.add(id)}}});
+  const fresh=ids=>ids.reduce((s,id)=>s+(homLast.has(id)?-0.6:1/(1+(homN[id]||0))),0)/ids.length;
   const range=(list,cnt,now)=>{let s=0;for(const x of list){const k=key(x.a,x.b),after=(cnt[k]||0)+(now.has(k)?1:0),lo=x.min*fr,hi=x.max*fr,d=after<lo?lo-after:after>hi?after-hi:0;s+=(PRI[x.pri]||PRI.high)*d*d}return s};
   function score(a){
     let sc=0;const tg=new Set(),og=new Set();
@@ -265,6 +271,8 @@ function arrange(S,rounds,play,fmts,rand){
           if(cTset.has(k))tg.add(k);else{const n=part[k]||0;sc+=wRep*n*(n+1)/2}
           if(fmt==='mixed'&&tt(x,y)!=='x'&&tt(x,y)!=='?')sc+=3000;
           if(strong&&L(x)>=strong&&L(y)>=strong)sc+=PRI[R.strong.pri]||PRI.must}
+        if(same&&fmt==='doubles'){const t1=tt(A[0],A[1]),t2=tt(B[0],B[1]);
+          if(t1===t2&&(t1==='m'||t1==='f'))sc-=900*fresh([...A,...B])}
         if(gW&&fmt==='doubles'){const t1=tt(A[0],A[1]),t2=tt(B[0],B[1]);
           if((t1==='m'&&t2==='f')||(t1==='f'&&t2==='m'))sc+=gW;else if(t1!==t2&&t1!=='?'&&t2!=='?')sc+=gW/10}
       }else{sc+=wSing*(sing(A[0])+sing(B[0]))} // rotate who plays singles
@@ -528,7 +536,7 @@ function renderEdit(app){
 
 // ---------- players tab ----------
 function playersHTML(ps,rs){
-  const showG=hasFmt(S,'mixed')||(S.rules&&S.rules.gender&&S.rules.gender.on);
+  const showG=hasFmt(S,'mixed')||(S.rules&&S.rules.gender&&S.rules.gender.on)||(S.rules&&S.rules.sameGender&&S.rules.sameGender.on);
   const here=ps.filter(p=>p.here!==false).length;
   const noG=showG?ps.filter(p=>p.here!==false&&!p.g).length:0;
   const sorted=ps.slice().sort((a,b)=>((a.here===false)-(b.here===false))||((a.o||0)-(b.o||0)));
@@ -590,6 +598,16 @@ function setupHTML(rs){
   if(pairs&&pi.n){partnerNote=games<=pi.partners?`Кожен зіграє ~${Math.ceil(games)} ігор — можна без повторів партнерів (можливих ${pi.partners}).`:`Ігор (~${Math.ceil(games)}) більше, ніж можливих партнерів (${pi.partners}) — повтори будуть.`}
   if(hasFmt(S,'mixed')){const m=ps.filter(p=>p.here!==false&&p.g==='m').length,f=ps.filter(p=>p.here!==false&&p.g==='f').length;partnerNote=`Чоловіків ${m}, жінок ${f}. `+(m!==f?'Різна кількість: частина відпочиватиме частіше або будуть не мікст-пари.':'')}
   const custom=R.custom||[];
+  let sameNote='';
+  if(R.sameGender&&R.sameGender.on){
+    const hereP=ps.filter(p=>p.here!==false),m=hereP.filter(p=>p.g==='m').length,f=hereP.filter(p=>p.g==='f').length,k=cl.filter(c=>c.fmt==='mixed').length;
+    const noG=hereP.filter(p=>!p.g).length;
+    if(noG)sameNote=`Вкажіть стать для ${noG} гравців у вкладці «Гравці».`;
+    else{const ml=m-2*k,fl=f-2*k,bits=[];
+      if(ml<4)bits.push(`чоловічих пар не буде: ${k?'після мікст-кортів ':''}лишається ${Math.max(0,ml)} чол., а треба 4`);
+      if(fl<4)bits.push(`жіночих пар не буде: ${k?'після мікст-кортів ':''}лишається ${Math.max(0,fl)} жін., а треба 4`);
+      if(bits.length)sameNote='Зараз '+bits.join('; ')+(k?'. Поставте більше кортів на «Пари».':'.');}
+  }
   return`<h2>Гра</h2><div class="card set">
     <div class="field2"><label for="title">Назва</label><input type="text" id="title" value="${esc(S.title||'')}"></div>
     <div class="field2"><label for="courts">Номери кортів</label><div class="row" style="flex-wrap:nowrap"><input type="text" id="courts" value="${esc(S.courts||'')}" inputmode="numeric" placeholder="1, 2, 3"><button class="ibtn" id="cMinus" aria-label="Менше кортів">−</button><button class="ibtn" id="cPlus" aria-label="Більше кортів">+</button></div>
@@ -608,6 +626,8 @@ function setupHTML(rs){
   <h2>Правила</h2><div class="card">
     ${pairs?sw('swPart',R.noRepeatPartners!==false,'Не повторювати партнерів','Наскільки можливо'):''}
     ${sw('swOpp',!!R.noRepeatOpp,'Не повторювати суперників','Слабше правило: суперників менше варіантів')}
+    ${hasFmt(S,'doubles')?sw('swSame',R.sameGender&&R.sameGender.on,'Іноді чоловічі й жіночі пари','На кортах «Пари»: часом Ч+Ч проти Ч+Ч і Ж+Ж проти Ж+Ж, решта як вийде'):''}
+    ${sameNote?`<p class="hint" style="margin:0 0 8px">${esc(sameNote)}</p>`:''}
   </div>
   <h2>Розширене</h2><div class="card"><details class="adv" ${S.levels||custom.length||(R.gender&&R.gender.on)?'open':''}><summary>Рівні, пари, свої правила</summary>
     ${sw('swLvl',!!S.levels,'Рівні гравців','Для балансу команд. Гравці за своїм посиланням рівнів не бачать.')}
@@ -655,6 +675,7 @@ function bindSetup(rs){
   tg('swLvl',v=>patch({levels:v}));
   tg('swStrong',v=>patch({'rules.strong':{on:v,thr:(R.strong&&R.strong.thr)||4,pri:'must'}}));
   tg('swGender',v=>patch({'rules.gender':{on:v,pri:'mid'}}));
+  tg('swSame',v=>patch({'rules.sameGender':{on:v}}));
   if($('thr'))$('thr').querySelectorAll('button').forEach(b=>b.onclick=()=>patch({'rules.strong.thr':+b.dataset.v}));
   document.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{const c=(R.custom||[]).slice();c.splice(+b.dataset.rm,1);patch({'rules.custom':c})});
   const segPick=id=>{const el=$(id);if(!el)return;el.querySelectorAll('button').forEach(b=>b.onclick=()=>el.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b)))};
