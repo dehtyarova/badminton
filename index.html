@@ -56,9 +56,20 @@ a.btn{color:inherit;text-decoration:none}
 .field{background:linear-gradient(170deg,var(--court),var(--court2));border:2px solid #fff;border-radius:3px;box-shadow:0 0 0 3px rgba(255,255,255,.18);display:grid;grid-template-rows:1fr 8px 1fr;min-height:150px}
 .team{display:grid;grid-template-columns:1fr 1fr}
 .team.solo{grid-template-columns:1fr}
-.team div{display:flex;align-items:center;justify-content:center;text-align:center;padding:10px 6px;font-weight:650;font-size:19px;line-height:1.15;overflow-wrap:anywhere}
-.team div+div{border-left:2px solid rgba(255,255,255,.9)}
-.team div.me{background:#fff;color:#1c2124}
+.team>*{display:flex;align-items:center;justify-content:center;text-align:center;padding:10px 6px;font-weight:650;font-size:19px;line-height:1.15;overflow-wrap:anywhere}
+.team>*+*{border-left:2px solid rgba(255,255,255,.9)}
+.team>.me{background:#fff;color:#1c2124}
+.team>button{border:0;background:none;color:#fff;border-radius:0;min-height:60px;width:100%}
+.team>button+button{border-left:2px solid rgba(255,255,255,.9)}
+.team>button.sel{background:var(--acc);box-shadow:inset 0 0 0 3px #fff}
+button.chip{min-height:36px;font-weight:500}
+.chip.sel{background:var(--acc);color:#fff;border-color:transparent}
+.pstat{margin-left:auto;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.hist{display:grid;gap:12px;margin-top:4px}.hist div{font-size:15px}
+.cpick{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.cpick button{position:relative;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);font:700 20px var(--disp)}
+.cpick button[aria-pressed="true"]{background:var(--court);color:#fff;border-color:transparent}
+.cpick small{position:absolute;top:-5px;right:-4px;min-width:18px;height:18px;padding:0 4px;border-radius:999px;background:var(--acc);color:#fff;font:700 11px/18px var(--body)}
 .net{background:repeating-linear-gradient(90deg,#fff 0 5px,transparent 5px 10px);opacity:.9;align-self:center;height:3px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:15px}
@@ -153,6 +164,7 @@ details.adv[open]>summary::after{content:"－"}
 .steps i{flex:none;width:28px;height:28px;border-radius:50%;background:var(--acc);color:var(--accInk);display:grid;place-items:center;font-style:normal;font-weight:700}
 .recent a{display:flex;justify-content:space-between;padding:12px 2px;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}
 @media(prefers-reduced-motion:no-preference){.court{animation:pop .3s ease both}.court:nth-child(2){animation-delay:.04s}.court:nth-child(3){animation-delay:.08s}.court:nth-child(4){animation-delay:.12s}@keyframes pop{from{opacity:0;transform:translateY(8px) scale(.98)}}}
+.courts.still .court{animation:none}
 @media(min-width:620px){.courts{grid-template-columns:1fr 1fr}}
 @media(max-width:400px){.pl .l2{padding-right:4px}.seg.mini button{padding:0 9px}main{padding-left:12px;padding-right:12px}header.top{padding-left:12px;padding-right:12px}}
 </style>
@@ -361,7 +373,7 @@ const ICON={
 const roundsOf=S=>(S&&S.rounds||[]).map(r=>({courts:(r.c||[]).map(x=>x.p),rest:r.rest||[],labels:r.labels||[],fmts:r.f||[],at:r.at||0}));
 const roundToDb=r=>({c:r.courts.map(p=>({p})),rest:r.rest||[],labels:r.labels||[],f:r.fmts||[],at:r.at||Date.now()});
 
-let mode='home',sid=null,vid=null,S=null,V=null,unsub=null,tab='game',roundIdx=null,online=true,pending=false,viewTimer=null;
+let mode='home',sid=null,vid=null,S=null,V=null,unsub=null,tab='game',roundIdx=null,online=true,pending=false,viewTimer=null,swapSel=null;
 const toast=t=>{const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('on'),2200)};
 const linkFor=(k,id)=>location.origin+location.pathname+'#'+k+'='+id;
 const today=()=>new Date().toLocaleDateString('uk-UA',{day:'numeric',month:'long'});
@@ -424,7 +436,25 @@ async function roundTx(kind){
       if(kind==='reset')return{rounds:[]};
     });
     if(!p&&kind==='next')toast('Недостатньо гравців для кортів');
-    roundIdx=null;scheduleView();
+    roundIdx=null;swapSel=null;scheduleView();
+  }catch(e){toast('Не вдалося. Перевірте інтернет.')}
+}
+// Swap two places in the last round. A place is "c<court>:<slot>" or "r:<index>" (resting).
+async function swapTx(n,a,b){
+  const at=(r,k)=>{const[w,j]=k.split(':');return[w==='r'?r.rest:r.courts[+w.slice(1)],+j]};
+  const cur=roundsOf(S)[n-1];if(!cur)return;
+  const pa=at(cur,a),pb=at(cur,b),ida=pa[0]&&pa[0][pa[1]],idb=pb[0]&&pb[0][pb[1]];
+  if(!ida||!idb)return;
+  try{
+    const p=await api.tx(sid,d=>{
+      const rs=roundsOf(d);if(rs.length!==n)return null;
+      const r=JSON.parse(JSON.stringify(rs[n-1])),x=at(r,a),y=at(r,b);
+      if(!x[0]||!y[0]||x[0][x[1]]!==ida||y[0][y[1]]!==idb)return null; // changed meanwhile
+      x[0][x[1]]=idb;y[0][y[1]]=ida;
+      return{rounds:[...(d.rounds||[]).slice(0,-1),roundToDb(r)]};
+    });
+    if(!p)toast('Раунд щойно змінився. Спробуйте ще раз.');
+    scheduleView();
   }catch(e){toast('Не вдалося. Перевірте інтернет.')}
 }
 
@@ -475,17 +505,27 @@ function renderHome(app){
   $('new').onclick=e=>{e.target.disabled=true;e.target.textContent='Створюю…';createGame().finally(()=>{e.target.disabled=false;e.target.textContent='Нова гра'})};
 }
 
-function courtsHTML(rd,names,me,levelsOf){
-  return '<div class="courts">'+rd.courts.map((c,i)=>{
+// swap: null for read-only, or {sel} when the organizer can tap two players to swap them.
+function courtsHTML(rd,names,me,levelsOf,swap){
+  const sb=(k,cls,label)=>`<button type="button" data-sw="${k}" class="${cls}${swap.sel===k?' sel':''}" aria-pressed="${swap.sel===k}">${label}</button>`;
+  // Animate courts only when a different round appears, not on every redraw.
+  const sig=(rd.at||'')+':'+rd.courts.length+':'+(rd.labels||[]).join(','),still=sig===courtsHTML.last;courtsHTML.last=sig;
+  return `<div class="courts${still?' still':''}">`+rd.courts.map((c,i)=>{
     const h=c.length/2,A=c.slice(0,h),B=c.slice(h),solo=h===1;
-    const cell=id=>`<div class="${id===me?'me':''}">${esc(names(id))}</div>`;
+    const cell=(id,j)=>swap?sb('c'+i+':'+j,'',esc(names(id))):`<div class="${id===me?'me':''}">${esc(names(id))}</div>`;
     const varied=rd.fmts&&new Set(rd.fmts).size>1,bits=[];
     if(varied&&rd.fmts[i])bits.push(FMT_LABEL[rd.fmts[i]]);
     if(levelsOf){const d=A.reduce((s,x)=>s+levelsOf(x),0)-B.reduce((s,x)=>s+levelsOf(x),0);bits.push(d===0?'рівно':'перевага '+Math.abs(d))}
     const bal=bits.length?`<span class="bal">${esc(bits.join(' · '))}</span>`:'';
-    return`<div class="court"><div class="lbl"><span class="plate">Корт ${esc(rd.labels[i]??i+1)}</span>${bal}</div><div class="field"><div class="team${solo?' solo':''}">${A.map(cell).join('')}</div><div class="net"></div><div class="team${solo?' solo':''}">${B.map(cell).join('')}</div></div></div>`}).join('')+'</div>'+
-    (rd.rest&&rd.rest.length?`<div class="restbox"><p class="label">Відпочивають</p><div class="chips">${rd.rest.map(id=>`<span class="chip${id===me?' me':''}">${esc(names(id))}</span>`).join('')}</div></div>`:'');
+    return`<div class="court"><div class="lbl"><span class="plate">Корт ${esc(rd.labels[i]??i+1)}</span>${bal}</div><div class="field"><div class="team${solo?' solo':''}">${A.map((id,j)=>cell(id,j)).join('')}</div><div class="net"></div><div class="team${solo?' solo':''}">${B.map((id,j)=>cell(id,h+j)).join('')}</div></div></div>`}).join('')+'</div>'+
+    (rd.rest&&rd.rest.length?`<div class="restbox"><p class="label">Відпочивають</p><div class="chips">${rd.rest.map((id,k)=>swap?sb('r:'+k,'chip',esc(names(id))):`<span class="chip${id===me?' me':''}">${esc(names(id))}</span>`).join('')}</div></div>`:'');
 }
+// All rounds as text lines; me is highlighted in the player view.
+function historyHTML(rs,names,me){
+  const nm=x=>x===me?'<b>'+esc(names(x))+'</b>':esc(names(x));
+  return`<div class="hist">${rs.map((r,j)=>`<div><p class="label" style="margin:0 0 4px">Раунд ${j+1}</p>${r.courts.map((c,k)=>{const h=c.length/2;return`<div>К${esc(r.labels[k]??k+1)}: ${c.slice(0,h).map(nm).join(' + ')} — ${c.slice(h).map(nm).join(' + ')}</div>`}).join('')}${r.rest.length?`<div class="hint" style="margin:2px 0 0">відпочивають: ${r.rest.map(nm).join(', ')}</div>`:''}</div>`).join('')}</div>`;
+}
+const plural=(n,a,b,c)=>{const t=n%10,h=n%100;return t===1&&h!==11?a:t>=2&&t<=4&&(h<12||h>14)?b:c};
 function roundNav(n){
   if(!n)return'';const i=roundIdx==null?n-1:roundIdx;
   return`<div class="roundnav"><button class="ibtn" id="rp" aria-label="Попередній раунд" ${i<=0?'disabled':''}>${ICON.prev}</button><b>Раунд ${i+1}${i===n-1?'':' з '+n}</b><button class="ibtn" id="rn" aria-label="Наступний раунд" ${i>=n-1?'disabled':''}>${ICON.next}</button></div>`;
@@ -494,6 +534,7 @@ function bindRoundNav(n){
   const i=roundIdx==null?n-1:roundIdx;
   if($('rp'))$('rp').onclick=()=>{roundIdx=Math.max(0,i-1);render()};
   if($('rn'))$('rn').onclick=()=>{roundIdx=i+1>=n-1?null:i+1;render()};
+  if($('rp'))$('rp').addEventListener('click',()=>{swapSel=null});
 }
 
 function renderEdit(app){
@@ -506,14 +547,18 @@ function renderEdit(app){
     const here=ps.filter(p=>p.here!==false),pk=pickPlayers(S,rs),pc=Math.min(...courtList(S).map(c=>perCourt(c.fmt)));
     if(!ps.length){body=`<div class="empty" style="margin-top:20px"><b>Почнімо з гравців</b>Додайте, хто сьогодні грає.<div style="margin-top:14px"><button class="btn" data-go="players">Додати гравців</button></div></div>`}
     else{
-      if(n){const i=roundIdx==null?n-1:roundIdx;body+=roundNav(n)+courtsHTML(rs[i],names,null,S.levels?id=>lvlOf(S,S.players[id]):null)}
+      if(n){const i=roundIdx==null?n-1:roundIdx,live=i===n-1;
+        if(swapSel&&swapSel.n!==n)swapSel=null;
+        body+=roundNav(n)+courtsHTML(rs[i],names,null,S.levels?id=>lvlOf(S,S.players[id]):null,live?{sel:swapSel&&swapSel.k}:null)+
+          (live?`<p class="hint">${swapSel?'Тепер торкніться, з ким поміняти. Той самий ще раз — скасувати.':'Щоб поміняти гравців місцями, торкніться одного, потім іншого.'}</p>`:'')}
       else body+=`<div class="empty" style="margin:10px 0 4px"><b>${here.length} гравців · ${pk.courts||0} ${pk.courts===1?'корт':'корти'}</b>${pk.courts?'Натисніть «Розподілити» внизу.':'Потрібно щонайменше '+pc+' гравці на корт.'}</div>`;
       if(pk.courts&&(roundIdx==null||roundIdx===n-1)){
         body+=`<h2>${n?'Наступний раунд':'Перший раунд'}</h2><div class="card">${pk.rest.length?`<p class="label">Відпочиватимуть</p><div class="chips">${pk.rest.map(id=>`<span class="chip">${esc(names(id))}</span>`).join('')}</div>`:'<p class="hint" style="margin:0">Грають усі.</p>'}
           <p class="hint">Хтось хоче відпочити або має зіграти? Позначте у вкладці «Гравці».</p></div>`;
       }
       if(n){const rep=report(S,rs);body+=`<h2>Як виходить</h2><div class="card"><ul class="report">${rep.map(x=>`<li class="${x.ok?'':'bad'}">${esc(x.text)}</li>`).join('')}</ul></div>
-        <div class="acts"><button class="btn small" id="shuffle">Перемішати</button><button class="btn small" id="undo">Скасувати</button><button class="btn small danger" id="reset">Спочатку</button></div><p class="hint">«Перемішати» і «Скасувати» стосуються раунду ${n}.</p>`}
+        <div class="acts"><button class="btn small" id="shuffle">Перемішати</button><button class="btn small" id="undo">Скасувати</button><button class="btn small danger" id="reset">Спочатку</button></div><p class="hint">«Перемішати» і «Скасувати» стосуються раунду ${n}.</p>`;
+        if(n>1)body+=`<h2>Усі раунди</h2><div class="card"><details class="adv"><summary>Показати ${n} ${plural(n,'раунд','раунди','раундів')}</summary>${historyHTML(rs,names,null)}</details></div>`}
       action=`<div class="action"><button class="btn primary" id="go" ${pk.courts?'':'disabled'}>${n?'Наступний раунд':'Розподілити'}</button></div>`;
     }
   }else if(tab==='players')body=playersHTML(ps,rs);
@@ -521,10 +566,17 @@ function renderEdit(app){
   const tabs=[['game','Гра',ICON.courts],['players','Гравці',ICON.people],['setup','Налаштування',ICON.gear]];
   app.innerHTML=title+`<main>${body}</main><div class="dock"><div>${action}<nav class="tabs">${tabs.map(([k,l,ic])=>`<button data-tab="${k}" ${tab===k?'aria-current="page"':''}>${ic}${l}</button>`).join('')}</nav></div></div>`;
   $('shareBtn').onclick=()=>{tab='setup';sessionStorage.setItem('tab',tab);render();setTimeout(()=>{const el=$('shareCard');if(el)el.scrollIntoView({behavior:'smooth',block:'center'})},50)};
-  app.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;sessionStorage.setItem('tab',tab);roundIdx=null;render();window.scrollTo(0,0)});
+  app.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;sessionStorage.setItem('tab',tab);roundIdx=null;swapSel=null;render();window.scrollTo(0,0)});
   app.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{tab=b.dataset.go;sessionStorage.setItem('tab',tab);render()});
   if(tab==='game'){
     bindRoundNav(n);
+    app.querySelectorAll('[data-sw]').forEach(b=>b.onclick=()=>{
+      const k=b.dataset.sw;
+      if(!swapSel){swapSel={n,k};render();return}
+      const a=swapSel.k;swapSel=null;
+      if(a!==k)swapTx(n,a,k);
+      render();
+    });
     if($('go'))$('go').onclick=async e=>{e.target.disabled=true;e.target.textContent='Розподіляю…';await new Promise(r=>setTimeout(r,20));await roundTx('next');window.scrollTo({top:0,behavior:'smooth'})};
     if($('shuffle'))$('shuffle').onclick=()=>roundTx('shuffle');
     if($('undo'))$('undo').onclick=()=>{if(confirm('Скасувати раунд '+n+'? Він зникне в усіх.'))roundTx('undo')};
@@ -540,6 +592,7 @@ function playersHTML(ps,rs){
   const here=ps.filter(p=>p.here!==false).length;
   const noG=showG?ps.filter(p=>p.here!==false&&!p.g).length:0;
   const sorted=ps.slice().sort((a,b)=>((a.here===false)-(b.here===false))||((a.o||0)-(b.o||0)));
+  const T=tally(rs).T,stat=id=>{const t=T[id];return t&&(t.games||t.rests)?`<span class="pstat">${t.games} ${plural(t.games,'гра','гри','ігор')} · ${t.rests} відп.</span>`:''};
   return`<h2>Гравці</h2>
   <div class="add"><input type="text" id="addName" placeholder="Імʼя (або кілька через кому)" enterkeyhint="done" autocomplete="off" autocapitalize="words"><button class="btn" id="addBtn">Додати</button></div>
   <p class="hint">Тут: ${here} з ${ps.length}.${noG?` <b style="color:var(--warn)">Вкажіть стать для ${noG}.</b>`:''}</p>
@@ -550,9 +603,10 @@ function playersHTML(ps,rs){
         <input type="text" value="${esc(p.name)}" data-act="name" aria-label="Імʼя" autocomplete="off">
         ${showG?`<span class="seg mini" role="group" aria-label="Стать"><button data-act="g" data-v="m" aria-pressed="${p.g==='m'}">ч</button><button data-act="g" data-v="f" aria-pressed="${p.g==='f'}">ж</button></span>`:'<span></span>'}
         <button class="ibtn" style="border:0;background:transparent" data-act="del" aria-label="Видалити ${esc(p.name)}">${ICON.x}</button></div>
-      ${away?'':`<div class="l2">
+      ${away?(stat(p.id)?`<div class="l2">${stat(p.id)}</div>`:''):`<div class="l2">
         <span class="seg mini" role="group" aria-label="Наступний раунд"><button class="nx-rest" data-act="rest" aria-pressed="${p.next==='rest'}">Відпочине</button><button class="nx-play" data-act="play" aria-pressed="${p.next==='play'}">Зіграє</button></span>
         ${S.levels?`<select data-act="lvl" aria-label="Рівень"><option value="0"${!p.lvl?' selected':''}>Рівень?</option>${LEVELS.map((l,i)=>`<option value="${i+1}"${p.lvl===i+1?' selected':''}>${l}</option>`).join('')}</select>`:''}
+        ${stat(p.id)}
       </div>`}
     </div>`}).join('')}</div>
   ${ps.length?'<p class="hint">Галочка — гравець тут. Зніміть, якщо пішов або ще не прийшов: він не гратиме, але його ігри збережуться. «Відпочине» і «Зіграє» діють лише на наступний раунд.</p>':''}`;
@@ -610,8 +664,12 @@ function setupHTML(rs){
   }
   return`<h2>Гра</h2><div class="card set">
     <div class="field2"><label for="title">Назва</label><input type="text" id="title" value="${esc(S.title||'')}"></div>
-    <div class="field2"><label for="courts">Номери кортів</label><div class="row" style="flex-wrap:nowrap"><input type="text" id="courts" value="${esc(S.courts||'')}" inputmode="numeric" placeholder="1, 2, 3"><button class="ibtn" id="cMinus" aria-label="Менше кортів">−</button><button class="ibtn" id="cPlus" aria-label="Більше кортів">+</button></div>
-      <p class="hint">${cl.length} ${cl.length===1?'корт':'корти'}${pi.unusedCourts>0&&pi.n?` · гравців вистачає на ${pi.nC}`:''}</p></div>
+    <div class="field2"><label>Корти</label><div class="cpick" id="cpick" role="group" aria-label="Заброньовані корти">${
+      Array.from({length:12},(_,i)=>String(i+1)).concat(cl.map(c=>c.label).filter(l=>!/^([1-9]|1[0-2])$/.test(l))).map(l=>{const k=cl.findIndex(c=>c.label===l);
+        return`<button data-c="${esc(l)}" aria-pressed="${k>=0}" aria-label="Корт ${esc(l)}${k>=0?', черга '+(k+1):''}">${esc(l)}${k>=0?`<small>${k+1}</small>`:''}</button>`}).join('')}</div>
+      <p class="hint">Торкніться своїх кортів. Маленька цифра — черга: якщо гравців замало, вільними лишаються корти з кінця.</p>
+      <p class="hint"><b>${cl.length} ${plural(cl.length,'корт','корти','кортів')}</b>${pi.unusedCourts>0&&pi.n?` · гравців вистачає на ${pi.nC}: ${esc(pi.used.map(c=>c.label).join(', '))}`:''}</p>
+      <details class="adv"><summary>Інший номер або порядок вручну</summary><input type="text" id="courts" value="${esc(S.courts||'')}" placeholder="1, 2, 3" aria-label="Номери кортів по порядку"></details></div>
     <div class="field2"><label>Формат</label><div class="seg" id="fmt">${[['doubles','Пари'],['mixed','Мікст'],['singles','Одиночки']].map(([k,l])=>`<button data-v="${k}" aria-pressed="${allFmt===k}">${l}</button>`).join('')}</div>
       <p class="hint">${allFmt?'Для всіх кортів. Або виберіть окремо:':'Корти мають різні формати:'}</p>
       <div class="clist">${cl.map(c=>`<div class="crow"><b>Корт ${esc(c.label)}</b><span class="seg mini" data-court="${esc(c.label)}" role="group" aria-label="Формат корту ${esc(c.label)}">${[['doubles','Пари'],['mixed','Мікст'],['singles','Один.']].map(([k,l])=>`<button data-v="${k}" aria-pressed="${c.fmt===k}">${l}</button>`).join('')}</span></div>`).join('')}</div></div>
@@ -662,8 +720,11 @@ function bindSetup(rs){
     const m={};for(const c of courtList(S))m[c.label]=c.fmt;m[g.dataset.court]=b.dataset.v;patch({courtFormats:m})}));
   $('courts').onchange=e=>patch({courts:parseCourts(e.target.value).join(', ')});
   const cl=parseCourts(S.courts);
-  $('cMinus').onclick=()=>{if(cl.length>1)patch({courts:cl.slice(0,-1).join(', ')})};
-  $('cPlus').onclick=()=>{const nums=cl.map(Number).filter(n=>!isNaN(n));const nx=nums.length?Math.max(...nums)+1:cl.length+1;patch({courts:[...cl,String(nx)].join(', ')})};
+  $('cpick').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+    const l=b.dataset.c,k=cl.indexOf(l);
+    if(k>=0){if(cl.length===1){toast('Потрібен хоча б один корт');return}patch({courts:cl.filter(x=>x!==l).join(', ')})}
+    else patch({courts:[...cl,l].join(', ')});
+  });
   const pl=S.plan||{minutes:120,per:15};
   $('mMinus').onclick=()=>{if(pl.minutes>30)patch({'plan.minutes':pl.minutes-15})};
   $('mPlus').onclick=()=>{if(pl.minutes<480)patch({'plan.minutes':pl.minutes+15})};
@@ -714,7 +775,7 @@ function renderView(app){
     <div class="field2" style="margin:4px 0 14px"><label for="me">Я —</label><select id="me"><option value="">виберіть себе</option>${ids.map(id=>`<option value="${esc(id)}"${id===me?' selected':''}>${esc(names(id))}</option>`).join('')}</select></div>
     ${meCard}
     ${n?roundNav(n)+courtsHTML(rs[i],names,me,null):'<div class="empty"><b>Ще не розподілено</b>Сторінка оновиться сама, щойно організатор натисне «Розподілити».</div>'}
-    ${n>1?`<h2>Усі раунди</h2><div class="card"><div class="stack">${rs.map((r,j)=>`<div><p class="label" style="margin:0 0 4px">Раунд ${j+1}</p>${r.courts.map((c,k)=>{const h=c.length/2;return`<div style="font-size:15px">К${esc(r.labels[k]??k+1)}: ${c.slice(0,h).map(x=>x===me?'<b>'+esc(names(x))+'</b>':esc(names(x))).join(' + ')} — ${c.slice(h).map(x=>x===me?'<b>'+esc(names(x))+'</b>':esc(names(x))).join(' + ')}</div>`}).join('')}${r.rest.length?`<div class="hint" style="margin:2px 0 0">відпочивають: ${r.rest.map(x=>x===me?'<b>'+esc(names(x))+'</b>':esc(names(x))).join(', ')}</div>`:''}</div>`).join('')}</div></div>`:''}
+    ${n>1?`<h2>Усі раунди</h2><div class="card">${historyHTML(rs,names,me)}</div>`:''}
   </main>`;
   $('me').onchange=e=>{try{localStorage.setItem(MK,e.target.value)}catch(x){}render()};
   bindRoundNav(n);
