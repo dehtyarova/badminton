@@ -936,6 +936,9 @@ function renderClub(app){
   <main>
     <div class="stats" style="margin-top:4px"><div><b style="${none.length?'color:var(--warn)':''}">${none.length}</b><span>днів без кортів</span></div><div><b style="${dueB.length?'color:#d1871c':''}">${dueB.length}</b><span>до сплати${dueSum?' · '+dueSum+' грн':''}</span></div><div><b>${up.filter(x=>x.n).length}</b><span>днів з кортами</span></div></div>
     <div class="seg" id="cf" style="margin-top:12px"><button data-f="all" aria-pressed="${cu.filter==='all'}">Усі дні</button><button data-f="none" aria-pressed="${cu.filter==='none'}">Без кортів</button><button data-f="due" aria-pressed="${cu.filter==='due'}">До сплати</button></div>
+    ${Object.keys(C.bookings||{}).length?'':`<div class="card stack" style="margin-top:12px;border:2px solid var(--acc)">
+      <p style="margin:0"><b>Тут ще немає жодної броні.</b> Якщо ваші броні вже внесені на іншій сторінці, вставте посилання на неї:</p>
+      <div class="add"><input type="text" id="otherClub" placeholder="https://…/badminton/#c=…" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn" id="otherClubGo">Відкрити</button></div></div>`}
     <button class="btn block" id="addBook" style="margin-top:12px">+ Додати бронь</button>
     <p class="hint">Торкніться броні, щоб побачити код, позначити оплату чи видалити. У «Записалось» впишіть, скільки людей прийде, — підкажу, чи вистачає кортів.</p>
     ${cu.form?`<div style="margin-top:12px">${formHTML()}</div>`:''}
@@ -950,6 +953,7 @@ function renderClub(app){
       <p class="hint" style="margin:0">Рахунок: на корт 4 гравці (корт 7 — 2), набирати до одного зайвого на корт, щоб кожен трохи відпочивав.</p>
       <button class="btn block" id="clubLink">${ICON.share} Посилання для організаторів</button>
       <p class="hint" style="margin:-6px 0 0">Хто має це посилання — бачить і змінює всі броні, разом із кодами.</p>
+      ${Object.keys(C.bookings||{}).length?`<details class="adv"><summary>Відкрити інші броні за посиланням</summary><div class="add"><input type="text" id="otherClub" placeholder="https://…/badminton/#c=…" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn" id="otherClubGo">Відкрити</button></div></details>`:''}
     </div>
   </main>`;
   bindClub();
@@ -960,6 +964,11 @@ function bindClub(){
     if(navigator.share){try{await navigator.share({title:'Корти й броні',url});return}catch(e){if(e&&e.name==='AbortError')return}}
     try{await navigator.clipboard.writeText(url);toast('Посилання скопійовано')}catch(e){prompt('Скопіюйте посилання',url)}};
   $('clubShare').onclick=shareClub;$('clubLink').onclick=shareClub;
+  if($('otherClubGo')){const go=()=>{const v=$('otherClub').value.trim(),m=v.match(/#c=([A-Za-z0-9]{20})/)||v.match(/^([A-Za-z0-9]{20})$/);
+      if(!m){toast('Це не схоже на посилання на броні (у ньому має бути #c=…)');return}
+      if(m[1]===cid){toast('Це і є ця сторінка');return}
+      location.hash='#c='+m[1]};
+    $('otherClubGo').onclick=go;$('otherClub').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go()}}}
   $('cf').querySelectorAll('button').forEach(b=>b.onclick=()=>{cu.filter=b.dataset.f;render()});
   const openForm=key=>{cu.form=newForm(key);cu.open=null;render();setTimeout(()=>{const f=$('bform');if(f)f.scrollIntoView({behavior:'smooth',block:'start'})},30)};
   $('addBook').onclick=()=>openForm(null);
