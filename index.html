@@ -198,7 +198,7 @@ input[type=date],input[type=time]{min-height:48px;border-radius:12px;border:1px 
 <div class="app" id="app"><main><p class="hint">Завантажую…</p></main></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script type="module">
-import {api} from './db.js';
+import {api} from './db.js?v=2';
 //#engine
 // Pure scheduling logic: no DOM, no database. Players are referred to by id.
 const LEVELS=['Старт','База','Впевнено','Сильно','Топ'];
@@ -391,6 +391,7 @@ const ICON={
   prev:'<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
   next:'<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>',
   x:'<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  cal:'<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
   check:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>'
 };
 
@@ -532,7 +533,12 @@ function renderHome(app){
   const r=recent();
   app.innerHTML=`<main><div class="hero"><div class="big">Badminton</div><p>Розподіл гравців по кортах за одну кнопку.</p></div>
   <button class="btn primary" id="new">Нова гра</button>
-  <button class="btn block" id="clubBtn" style="margin-top:10px">Корти й броні</button>
+  <button class="btn block" id="clubBtn" style="margin-top:10px">${ICON.cal} Корти й броні</button>
+  ${homeClub?`<div class="card stack" style="margin-top:10px">
+    <p style="margin:0">Відкрийте посилання на броні, яке надіслала організаторка, або вставте його сюди:</p>
+    <input type="text" id="clubLinkIn" placeholder="https://…/badminton/#c=…" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button class="btn block" id="clubOpen">Відкрити</button>
+    <button class="btn block ghost" id="clubNew">Або створити нову сторінку броней</button></div>`:''}
   <div class="steps">
     <div><i>1</i><span>Впишіть гравців і кількість кортів.</span></div>
     <div><i>2</i><span>Натисніть «Розподілити», далі «Наступний раунд».</span></div>
@@ -541,15 +547,24 @@ function renderHome(app){
   ${r.length?`<h2>Ваші ігри на цьому телефоні</h2><div class="card recent">${r.map(x=>`<a href="#e=${esc(x.sid)}"><span>${esc(x.title)}</span><span class="sub">${new Date(x.at).toLocaleDateString('uk-UA',{day:'numeric',month:'short'})}</span></a>`).join('')}</div>`:''}
   </main>`;
   $('new').onclick=e=>{e.target.disabled=true;e.target.textContent='Створюю…';createGame().finally(()=>{e.target.disabled=false;e.target.textContent='Нова гра'})};
-  $('clubBtn').onclick=async e=>{
+  $('clubBtn').onclick=()=>{
     let c=null;try{c=localStorage.getItem(CK)}catch(x){}
     if(c){location.hash='#c='+c;return}
-    if(!confirm('Створити сторінку броней кортів? Посилання на неї можна дати іншим організаторам.'))return;
+    homeClub=!homeClub;render();if(homeClub&&$('clubLinkIn'))$('clubLinkIn').focus();
+  };
+  if(!homeClub)return;
+  $('clubOpen').onclick=()=>{const v=$('clubLinkIn').value.trim(),m=v.match(/#c=([A-Za-z0-9]{20})/)||v.match(/^([A-Za-z0-9]{20})$/);
+    if(!m){toast('Це не схоже на посилання на броні (у ньому має бути #c=…)');return}
+    homeClub=false;location.hash='#c='+m[1]};
+  $('clubLinkIn').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('clubOpen').click()}};
+  $('clubNew').onclick=async e=>{
+    if(!confirm('Створити нову, порожню сторінку броней? Якщо у вашої компанії вона вже є, краще відкрийте її за посиланням.'))return;
     e.target.disabled=true;const n=rid(20);
-    try{await api.createClub(n,{title:'Корти й броні',created:Date.now(),slots:DEFAULT_SLOTS,people:['Оля','Орися','Люда'],bookings:{},expect:{},games:{}});location.hash='#c='+n}
-    catch(x){toast('Не вдалося. Перевірте інтернет.');e.target.disabled=false}
+    try{await api.createClub(n,{title:'Корти й броні',created:Date.now(),slots:DEFAULT_SLOTS,people:['Оля','Орися','Люда'],bookings:{},expect:{},games:{}});homeClub=false;location.hash='#c='+n}
+    catch(x){toast('Не вдалося створити. Оновіть сторінку й спробуйте ще раз.');e.target.disabled=false}
   };
 }
+let homeClub=false;
 
 // swap: null for read-only, or {sel} when the organizer can tap two players to swap them.
 function courtsHTML(rd,names,me,levelsOf,swap){
@@ -587,7 +602,7 @@ function renderEdit(app){
   if(S===null){app.innerHTML='<main><p class="hint" style="padding:30px 0">Завантажую гру…</p></main>';return}
   if(S===false){app.innerHTML='<main><div class="empty" style="margin-top:40px"><b>Гру не знайдено</b>Перевірте посилання або <a href="#">створіть нову</a>.</div></main>';return}
   const rs=roundsOf(S),n=rs.length,ps=plist(S),names=id=>(S.players[id]&&S.players[id].name)||'?';
-  const title=`<header class="top"><div style="flex:1;min-width:0"><h1>${esc(S.title||'Гра')}</h1><div class="status"><i class="dot${online?'':' off'}"></i>${online?'Наживо':'Немає зʼєднання — зміни збережуться пізніше'}</div></div><button class="ibtn" id="shareBtn" aria-label="Поділитися">${ICON.share}</button></header>`;
+  const title=`<header class="top"><div style="flex:1;min-width:0"><h1>${esc(S.title||'Гра')}</h1><div class="status"><i class="dot${online?'':' off'}"></i>${online?'Наживо':'Немає зʼєднання — зміни збережуться пізніше'}</div></div><a class="ibtn" href="${esc(clubHref())}" aria-label="Корти й броні" style="color:inherit">${ICON.cal}</a><button class="ibtn" id="shareBtn" aria-label="Поділитися">${ICON.share}</button></header>`;
   let body='',action='';
   if(tab==='game'){
     const here=ps.filter(p=>p.here!==false),pk=pickPlayers(S,rs),pc=Math.min(...courtList(S).map(c=>perCourt(c.fmt)));
@@ -754,7 +769,7 @@ function setupHTML(rs){
     <p class="hint" style="margin:-4px 0 0">Лише перегляд: корти, хто з ким і хто відпочиває. Без рівнів і правил.</p>
   </div>
   <h2>Нова гра</h2><div class="card stack">
-    ${S.club?`<a class="btn block" href="#c=${esc(S.club)}" style="text-decoration:none">Корти й броні</a>`:''}
+    <a class="btn block" href="${esc(clubHref())}" style="text-decoration:none">${ICON.cal} Корти й броні</a>
     <button class="btn block" id="again">Нова гра з цими гравцями</button>
     <a class="btn block ghost" href="#" style="text-decoration:none">Нова порожня гра</a>
   </div>`;
@@ -822,6 +837,8 @@ const MON=['Січень','Лютий','Березень','Квітень','Тр
 const MON_GEN=['січня','лютого','березня','квітня','травня','червня','липня','серпня','вересня','жовтня','листопада','грудня'];
 const DEFAULT_SLOTS=[{dow:2,from:'20:00',to:'22:00'},{dow:5,from:'20:30',to:'22:00'},{dow:6,from:'13:00',to:'15:00'}];
 const CK='courts.club';
+// Where "Корти й броні" leads: this game's club, else the one this phone knows, else home.
+const clubHref=()=>{let c=S&&S.club;if(!c)try{c=localStorage.getItem(CK)}catch(e){}return c?'#c='+c:'#'};
 const pad=n=>String(n).padStart(2,'0');
 const dkey=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const dparse=k=>{const[y,m,d]=String(k).split('-').map(Number);return new Date(y,m-1,d)};
