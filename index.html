@@ -29,7 +29,7 @@ header.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg
 header.top h1{font:700 26px/1.05 var(--disp);margin:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:.2px}
 .sub{color:var(--mute);font-size:13px}
 main{flex:1;padding:4px 16px calc(150px + env(safe-area-inset-bottom,0px))}
-.view main,.home main{padding-bottom:calc(40px + env(safe-area-inset-bottom,0px))}
+.view main,.home main,.club main{padding-bottom:calc(40px + env(safe-area-inset-bottom,0px))}
 h2{font:700 22px/1.1 var(--disp);margin:22px 0 10px;letter-spacing:.2px}
 h2:first-child{margin-top:8px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;box-shadow:var(--shadow)}
@@ -66,7 +66,7 @@ button.chip{min-height:36px;font-weight:500}
 .chip.sel{background:var(--acc);color:#fff;border-color:transparent}
 .pstat{margin-left:auto;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
 .hist{display:grid;gap:12px;margin-top:4px}.hist div{font-size:15px}
-.cpick{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.cpick{display:block}
 .cpick button{position:relative;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);font:700 20px var(--disp)}
 .cpick button[aria-pressed="true"]{background:var(--court);color:#fff;border-color:transparent}
 .cpick small{position:absolute;top:-5px;right:-4px;min-width:18px;height:18px;padding:0 4px;border-radius:999px;background:var(--acc);color:#fff;font:700 11px/18px var(--body)}
@@ -166,6 +166,30 @@ details.adv[open]>summary::after{content:"－"}
 .recent a{display:flex;justify-content:space-between;padding:12px 2px;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}
 @media(prefers-reduced-motion:no-preference){.court{animation:pop .3s ease both}.court:nth-child(2){animation-delay:.04s}.court:nth-child(3){animation-delay:.08s}.court:nth-child(4){animation-delay:.12s}@keyframes pop{from{opacity:0;transform:translateY(8px) scale(.98)}}}
 .courts.still .court{animation:none}
+.add input{flex:1}
+input[type=date],input[type=time]{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 10px;font-size:16px;width:100%}
+.hall{display:grid;grid-template-columns:52px repeat(4,minmax(0,1fr));gap:6px;align-items:center}
+.hall+.hall{margin-top:6px}
+.hall>span{font-size:12px;font-weight:600;color:var(--mute);line-height:1.15}
+.cpick button small.s{background:var(--slate);right:auto;left:-4px}
+.day{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;display:grid;gap:8px;box-shadow:var(--shadow)}
+.day.bad{border:2px solid var(--warn)}
+.day.past{opacity:.7;box-shadow:none}
+.dhead{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.dhead b{font:700 22px/1 var(--disp)}
+.dhead>span{color:var(--mute);font-size:15px}
+.tag{margin-left:auto;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--soft);white-space:nowrap}
+.tag.bad{background:var(--warn);color:#fff}.tag.due{background:#e8a33c;color:#241600}.tag.ok{background:var(--good);color:#fff}
+.bk{min-height:36px;border-radius:999px;border:1px solid var(--line);background:var(--soft);padding:0 12px;font-size:14px;font-weight:600}
+.bk.due{border-color:#e8a33c;background:color-mix(in srgb,#e8a33c 22%,var(--card))}
+.bk.on{outline:2px solid var(--acc);outline-offset:1px}
+.cap{margin:0;font-size:14px}.cap.bad{color:var(--warn);font-weight:600}.cap.mute{color:var(--mute)}
+.drow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.exp{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mute);margin-right:auto}
+.exp input{width:64px;min-height:40px;height:40px;padding:0 8px;text-align:center}
+.bedit{background:var(--soft);border-radius:12px;padding:10px 12px;font-size:14px;display:grid;gap:8px}
+.month{font-size:13px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.6px;margin:20px 0 8px}
+.days{display:grid;gap:10px}
 @media(min-width:620px){.courts{grid-template-columns:1fr 1fr}}
 @media(max-width:400px){.pl .l2{padding-right:4px}.seg.mini button{padding:0 9px}main{padding-left:12px;padding-right:12px}header.top{padding-left:12px;padding-right:12px}}
 </style>
@@ -387,14 +411,17 @@ function remember(){try{const r=recent().filter(x=>x.sid!==sid);r.unshift({sid,t
 // ---------- routing ----------
 function route(){
   if(unsub){unsub();unsub=null}
-  S=null;V=null;roundIdx=null;
-  const h=location.hash,e=h.match(/^#e=([A-Za-z0-9]{20})$/),v=h.match(/^#v=([A-Za-z0-9]{12})$/);
+  S=null;V=null;C=null;roundIdx=null;
+  const h=location.hash,e=h.match(/^#e=([A-Za-z0-9]{20})$/),v=h.match(/^#v=([A-Za-z0-9]{12})$/),c=h.match(/^#c=([A-Za-z0-9]{20})$/);
   if(e){mode='edit';sid=e[1];tab=sessionStorage.getItem('tab')||'game';
     render();
     api.join(sid).catch(()=>{});
     unsub=api.watch(sid,(d,meta)=>{online=!meta.fromCache;if(!d){if(!meta.fromCache){S=false;render()}return}S=d;vid=d.viewId;remember();queueRender()},err=>{S=false;render()});
   }else if(v){mode='view';vid=v[1];render();
     unsub=api.watchView(vid,(d,meta)=>{online=!meta.fromCache;if(!d){if(!meta.fromCache){V=false;render()}return}V=d;queueRender()},()=>{V=false;render()});
+  }else if(c){mode='club';cid=c[1];cu.form=null;cu.open=null;render();window.scrollTo(0,0);
+    unsub=api.watchClub(cid,(d,meta)=>{online=!meta.fromCache;if(!d){if(!meta.fromCache){C=false;render()}return}
+      C=d;try{localStorage.setItem(CK,cid)}catch(x){}queueRender()},()=>{C=false;render()});
   }else{mode='home';render()}
 }
 window.addEventListener('hashchange',route);
@@ -403,7 +430,7 @@ window.addEventListener('hashchange',route);
 function queueRender(){
   const a=document.activeElement;
   if(a&&a.id==='addName'){const v=a.value;render();const b=$('addName');if(b){b.value=v;b.focus()}return}
-  if(a&&a.matches('input[type=text],input[type=number],textarea')&&$('app').contains(a)){pending=true;return}
+  if(a&&a.matches('input[type=text],input[type=number],input[type=date],input[type=time],textarea')&&$('app').contains(a)){pending=true;return}
   render();
 }
 document.addEventListener('focusout',()=>setTimeout(()=>{if(pending){pending=false;render()}},0));
@@ -460,7 +487,8 @@ async function swapTx(n,a,b){
 }
 
 // ---------- create ----------
-async function createGame(copyFrom){
+// extra (from the bookings page): {courts, title, club, onCreated(sid)}.
+async function createGame(copyFrom,extra){
   const s=rid(20),v=rid(12);
   const players={};
   if(copyFrom)for(const[id,p]of Object.entries(copyFrom.players||{}))if(!p.gone)players[id]={name:p.name,here:true,g:p.g||null,lvl:p.lvl||0,o:p.o||0,next:'auto'};
@@ -469,8 +497,15 @@ async function createGame(copyFrom){
     levels:copyFrom?!!copyFrom.levels:false,
     rules:copyFrom?JSON.parse(JSON.stringify(copyFrom.rules||{})):{noRepeatPartners:true,noRepeatOpp:false,strong:{on:false,thr:4,pri:'must'},gender:{on:false,pri:'mid'},custom:[]},
     plan:copyFrom?copyFrom.plan||{minutes:120,per:15}:{minutes:120,per:15},players,rounds:[]};
+  if(copyFrom&&copyFrom.club)data.club=copyFrom.club;
+  if(extra){data.courts=extra.courts;data.title=extra.title;data.club=extra.club;
+    // Court 7 is singles; other courts keep the last game's format (pairs if that was singles).
+    const usual=data.format==='singles'?'doubles':data.format,prev=(copyFrom&&copyFrom.courtFormats)||{},m={};
+    for(const l of parseCourts(extra.courts))m[l]=SINGLES.has(l)?'singles':(prev[l]&&prev[l]!=='singles'?prev[l]:usual);
+    data.format=usual;data.courtFormats=m}
   const names={};for(const[id,p]of Object.entries(players))names[id]=p.name;
   try{await api.create(s,data,v,{title:data.title,format:data.format,names,rounds:[],nextRest:[],updated:Date.now()});
+    if(extra&&extra.onCreated)await extra.onCreated(s).catch(()=>{});
     sessionStorage.setItem('tab',Object.keys(players).length?'game':'players');location.hash='#e='+s}
   catch(e){toast('Не вдалося створити гру. Перевірте інтернет.')}
 }
@@ -489,6 +524,7 @@ function render(){
   document.body.className=mode;
   if(mode==='home')return renderHome(app);
   if(mode==='view')return renderView(app);
+  if(mode==='club')return renderClub(app);
   return renderEdit(app);
 }
 
@@ -496,6 +532,7 @@ function renderHome(app){
   const r=recent();
   app.innerHTML=`<main><div class="hero"><div class="big">Badminton</div><p>Розподіл гравців по кортах за одну кнопку.</p></div>
   <button class="btn primary" id="new">Нова гра</button>
+  <button class="btn block" id="clubBtn" style="margin-top:10px">Корти й броні</button>
   <div class="steps">
     <div><i>1</i><span>Впишіть гравців і кількість кортів.</span></div>
     <div><i>2</i><span>Натисніть «Розподілити», далі «Наступний раунд».</span></div>
@@ -504,6 +541,14 @@ function renderHome(app){
   ${r.length?`<h2>Ваші ігри на цьому телефоні</h2><div class="card recent">${r.map(x=>`<a href="#e=${esc(x.sid)}"><span>${esc(x.title)}</span><span class="sub">${new Date(x.at).toLocaleDateString('uk-UA',{day:'numeric',month:'short'})}</span></a>`).join('')}</div>`:''}
   </main>`;
   $('new').onclick=e=>{e.target.disabled=true;e.target.textContent='Створюю…';createGame().finally(()=>{e.target.disabled=false;e.target.textContent='Нова гра'})};
+  $('clubBtn').onclick=async e=>{
+    let c=null;try{c=localStorage.getItem(CK)}catch(x){}
+    if(c){location.hash='#c='+c;return}
+    if(!confirm('Створити сторінку броней кортів? Посилання на неї можна дати іншим організаторам.'))return;
+    e.target.disabled=true;const n=rid(20);
+    try{await api.createClub(n,{title:'Корти й броні',created:Date.now(),slots:DEFAULT_SLOTS,people:['Оля','Орися','Люда'],bookings:{},expect:{},games:{}});location.hash='#c='+n}
+    catch(x){toast('Не вдалося. Перевірте інтернет.');e.target.disabled=false}
+  };
 }
 
 // swap: null for read-only, or {sel} when the organizer can tap two players to swap them.
@@ -668,10 +713,8 @@ function setupHTML(rs){
   }
   return`<h2>Гра</h2><div class="card set">
     <div class="field2"><label for="title">Назва</label><input type="text" id="title" value="${esc(S.title||'')}"></div>
-    <div class="field2"><label>Корти</label><div class="cpick" id="cpick" role="group" aria-label="Заброньовані корти">${
-      Array.from({length:12},(_,i)=>String(i+1)).concat(cl.map(c=>c.label).filter(l=>!/^([1-9]|1[0-2])$/.test(l))).map(l=>{const k=cl.findIndex(c=>c.label===l);
-        return`<button data-c="${esc(l)}" aria-pressed="${k>=0}" aria-label="Корт ${esc(l)}${k>=0?', черга '+(k+1):''}">${esc(l)}${k>=0?`<small>${k+1}</small>`:''}</button>`}).join('')}</div>
-      <p class="hint">Торкніться своїх кортів. Маленька цифра — черга: якщо гравців замало, вільними лишаються корти з кінця.</p>
+    <div class="field2"><label>Корти</label>${courtPick('cpick',cl.map(c=>c.label),true)}
+      <p class="hint">Торкніться своїх кортів. Помаранчева цифра — черга: якщо гравців замало, вільними лишаються корти з кінця. Корт 7 — одиночний.</p>
       <p class="hint"><b>${cl.length} ${plural(cl.length,'корт','корти','кортів')}</b>${pi.unusedCourts>0&&pi.n?` · гравців вистачає на ${pi.nC}: ${esc(pi.used.map(c=>c.label).join(', '))}`:''}</p>
       <details class="adv"><summary>Інший номер або порядок вручну</summary><input type="text" id="courts" value="${esc(S.courts||'')}" placeholder="1, 2, 3" aria-label="Номери кортів по порядку"></details></div>
     <div class="field2"><label>Формат</label><div class="seg" id="fmt">${[['doubles','Пари'],['mixed','Мікст'],['singles','Одиночки']].map(([k,l])=>`<button data-v="${k}" aria-pressed="${allFmt===k}">${l}</button>`).join('')}</div>
@@ -711,6 +754,7 @@ function setupHTML(rs){
     <p class="hint" style="margin:-4px 0 0">Лише перегляд: корти, хто з ким і хто відпочиває. Без рівнів і правил.</p>
   </div>
   <h2>Нова гра</h2><div class="card stack">
+    ${S.club?`<a class="btn block" href="#c=${esc(S.club)}" style="text-decoration:none">Корти й броні</a>`:''}
     <button class="btn block" id="again">Нова гра з цими гравцями</button>
     <a class="btn block ghost" href="#" style="text-decoration:none">Нова порожня гра</a>
   </div>`;
@@ -727,7 +771,9 @@ function bindSetup(rs){
   $('cpick').querySelectorAll('button').forEach(b=>b.onclick=()=>{
     const l=b.dataset.c,k=cl.indexOf(l);
     if(k>=0){if(cl.length===1){toast('Потрібен хоча б один корт');return}patch({courts:cl.filter(x=>x!==l).join(', ')})}
-    else patch({courts:[...cl,l].join(', ')});
+    else{const p={courts:[...cl,l].join(', ')};
+      if(SINGLES.has(l)){const m={};for(const c of courtList(S))m[c.label]=c.fmt;m[l]='singles';p.courtFormats=m}
+      patch(p)}
   });
   const pl=S.plan||{minutes:120,per:15};
   $('mMinus').onclick=()=>{if(pl.minutes>30)patch({'plan.minutes':pl.minutes-15})};
@@ -754,6 +800,203 @@ function bindSetup(rs){
   };
   $('shEdit').onclick=()=>share('edit');$('shView').onclick=()=>share('view');
   $('again').onclick=e=>{e.target.disabled=true;createGame(S)};
+}
+
+// ---------- the club's courts ----------
+// Courts 1–3 are in one hall, 4–7 in the other; court 7 is for singles only.
+const HALLS=[{name:'Зал 1',courts:['1','2','3']},{name:'Зал 2',courts:['4','5','6','7']}];
+const SINGLES=new Set(['7']);
+const hallOf=c=>{const i=HALLS.findIndex(h=>h.courts.includes(String(c)));return i<0?0:i+1};
+const seatsOf=c=>SINGLES.has(String(c))?2:4;
+// Court buttons by hall. ordered: show the order in which courts were picked.
+function courtPick(id,sel,ordered){
+  const btn=l=>{const k=sel.indexOf(l),one=SINGLES.has(l);
+    return`<button type="button" data-c="${esc(l)}" aria-pressed="${k>=0}" aria-label="Корт ${esc(l)}${one?', одиночний':''}${k>=0&&ordered?', черга '+(k+1):''}">${esc(l)}${k>=0&&ordered?`<small>${k+1}</small>`:''}${one?'<small class="s">1×1</small>':''}</button>`};
+  const extra=sel.filter(l=>!hallOf(l));
+  return`<div class="cpick" id="${id}" role="group" aria-label="Корти">${HALLS.map(h=>`<div class="hall"><span>${h.name}</span>${h.courts.map(btn).join('')}</div>`).join('')}${extra.length?`<div class="hall"><span>Інші</span>${extra.map(btn).join('')}</div>`:''}</div>`;
+}
+
+// ---------- court bookings ----------
+const DOW=['Нд','Пн','Вт','Ср','Чт','Пт','Сб'],DOW_FULL=['неділя','понеділок','вівторок','середа','четвер','пʼятниця','субота'];
+const MON=['Січень','Лютий','Березень','Квітень','Травень','Червень','Липень','Серпень','Вересень','Жовтень','Листопад','Грудень'];
+const MON_GEN=['січня','лютого','березня','квітня','травня','червня','липня','серпня','вересня','жовтня','листопада','грудня'];
+const DEFAULT_SLOTS=[{dow:2,from:'20:00',to:'22:00'},{dow:5,from:'20:30',to:'22:00'},{dow:6,from:'13:00',to:'15:00'}];
+const CK='courts.club';
+const pad=n=>String(n).padStart(2,'0');
+const dkey=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const dparse=k=>{const[y,m,d]=String(k).split('-').map(Number);return new Date(y,m-1,d)};
+const dshort=k=>{const d=dparse(k);return DOW[d.getDay()]+', '+pad(d.getDate())+'.'+pad(d.getMonth()+1)};
+const tmin=t=>{const[h,m]=String(t||'0:0').split(':').map(Number);return h*60+(m||0)};
+const courtsWord=n=>plural(n,'корт','корти','кортів');
+let cid=null,C=null,cu={filter:'all',form:null,open:null,weeks:8};
+
+// Game days: every slot date from today on, plus any booking (attached to the slot
+// it overlaps, or shown on its own). Each day knows its bookings.
+function clubDays(){
+  const today=dkey(new Date()),slots=C.slots||[];
+  const B=Object.entries(C.bookings||{}).map(([id,b])=>Object.assign({id},b)).filter(b=>b&&b.d);
+  const end=dparse(today);end.setDate(end.getDate()+7*cu.weeks);
+  const days=new Map();
+  const add=(d,from,to,slot)=>{const k=d+'_'+String(from).replace(':','');if(!days.has(k))days.set(k,{key:k,d,from,to,slot,books:[]});return days.get(k)};
+  for(const x=dparse(today);x<=end;x.setDate(x.getDate()+1))for(const s of slots)if(s.dow===x.getDay())add(dkey(x),s.from,s.to,true);
+  for(const b of B){
+    const dow=dparse(b.d).getDay(),s=slots.find(s=>s.dow===dow&&tmin(b.from)<tmin(s.to)&&tmin(b.to)>tmin(s.from));
+    (s?add(b.d,s.from,s.to,true):add(b.d,b.from,b.to,false)).books.push(b);
+  }
+  return[...days.values()].sort((a,b)=>a.key<b.key?-1:1).map(x=>{
+    x.books.sort((a,b)=>String(a.court).localeCompare(String(b.court),'uk',{numeric:true}));
+    const cs=[...new Set(x.books.map(b=>String(b.court)))];
+    x.courts=cs;x.n=cs.length;x.seats=cs.reduce((s,c)=>s+seatsOf(c),0);x.max=x.seats+x.n; // ~1 resting per court
+    x.halls=new Set(cs.map(hallOf).filter(Boolean)).size;
+    x.p=+((C.expect||{})[x.key])||0;
+    x.short=x.p>x.max?Math.ceil((x.p-x.max)/5):0;
+    x.due=x.books.filter(b=>!b.paid);x.past=x.d<today;x.off=!x.n&&!!(C.skip||{})[x.key];
+    return x});
+}
+
+function dayHTML(x){
+  if(x.off)return`<div class="day past"><div class="dhead"><b>${dshort(x.d)}</b><span>${esc(x.from)}–${esc(x.to)}</span><span class="tag">не граємо</span></div>
+    ${x.past?'':`<div class="drow"><button class="btn small ghost" data-skip="${x.key}">Повернути</button></div>`}</div>`;
+  const tag=!x.n?'<span class="tag bad">немає кортів</span>':x.short?`<span class="tag bad">бракує ${x.short} ${courtsWord(x.short)}</span>`:x.due.length&&!x.past?'<span class="tag due">до сплати</span>':`<span class="tag">${x.n} ${courtsWord(x.n)}</span>`;
+  const chips=x.books.map(b=>{const t=b.from!==x.from||b.to!==x.to?` · ${b.from}–${b.to}`:'';
+    return`<button class="bk${b.paid?'':' due'}${cu.open===b.id?' on':''}" data-bk="${esc(b.id)}" aria-expanded="${cu.open===b.id}">К${esc(b.court)}${SINGLES.has(String(b.court))?' (1×1)':''}${b.who?' · '+esc(b.who):''}${esc(t)}${b.paid?'':' · до сплати'}</button>`}).join('');
+  const ob=x.books.find(b=>b.id===cu.open);
+  const cap=x.n?`${x.seats} грають одночасно · набирати ${x.seats}–${x.max}`:(x.past?'Без кортів':'Кортів ще немає — треба забронювати');
+  let pm='';
+  if(x.p){if(!x.n)pm=`Записалось ${x.p}: потрібно ${Math.ceil(x.p/5)} ${courtsWord(Math.ceil(x.p/5))}`;
+    else if(x.short)pm=`Записалось ${x.p}: добронюйте ще ${x.short} ${courtsWord(x.short)}`;
+    else if(x.p<x.seats)pm=`Записалось ${x.p}: ще ${x.seats-x.p}, щоб зайняти всі корти`;
+    else pm=`Записалось ${x.p}: якраз`}
+  const g=C.games&&C.games[x.key];
+  return`<div class="day${(!x.n||x.short)&&!x.past?' bad':''}${x.past?' past':''}">
+    <div class="dhead"><b>${dshort(x.d)}</b><span>${esc(x.from)}–${esc(x.to)}</span>${tag}</div>
+    ${chips?`<div class="chips">${chips}</div>`:''}
+    ${ob?bookEditHTML(ob):''}
+    <p class="cap${x.n||x.past?'':' bad'}">${esc(cap)}${x.halls>1?' · корти в різних залах':''}</p>
+    ${pm?`<p class="cap${x.short||!x.n?' bad':''}">${esc(pm)}</p>`:''}
+    ${x.past?(g?`<div class="drow"><a class="btn small" href="#e=${esc(g)}" style="text-decoration:none">Гра</a></div>`:''):`<div class="drow"><label class="exp">Записалось<input type="number" inputmode="numeric" min="0" max="99" data-exp="${x.key}" value="${x.p||''}" aria-label="Скільки записалось на ${dshort(x.d)}"></label>
+      <button class="btn small" data-addfor="${x.key}">+ Бронь</button>${x.n?`<button class="btn small" data-game="${x.key}">${g?'Відкрити гру':'Гра'}</button>`:x.slot?`<button class="btn small ghost" data-skip="${x.key}">Не граємо</button>`:''}</div>`}
+  </div>`;
+}
+function bookEditHTML(b){
+  const bits=[`${b.from}–${b.to}`,b.who||'хто — не вказано'];if(b.price)bits.push(b.price+' грн');
+  return`<div class="bedit"><div>Корт ${esc(b.court)} · ${esc(bits.join(' · '))}${b.code?` · код <b>${esc(b.code)}</b>`:''}</div>
+    <div class="row"><button class="btn small" data-paid="${esc(b.id)}">${b.paid?'Позначити неоплаченою':'Оплачено ✓'}</button><button class="btn small danger" data-delbk="${esc(b.id)}">Видалити</button></div></div>`;
+}
+function newForm(key){
+  const slotFor=d=>(C.slots||[]).find(s=>s.dow===dparse(d).getDay());
+  let d=dkey(new Date()),from='20:00',to='22:00';
+  if(key){const x=clubDays().find(y=>y.key===key);if(x){d=x.d;from=x.from;to=x.to}}
+  else{const s=slotFor(d);if(s){from=s.from;to=s.to}}
+  return{d,from,to,courts:[],who:(C.people||[])[0]||'',price:'',paid:true,code:'',until:'',key};
+}
+function formHTML(){
+  const F=cu.form,ppl=C.people||[];
+  return`<div class="card set" id="bform"><h2 style="margin:0">Нова бронь</h2>
+    <div class="field2"><label for="fD">Дата</label><input type="date" id="fD" value="${esc(F.d)}"></div>
+    <div class="row" style="flex-wrap:nowrap"><div class="field2" style="flex:1"><label for="fFrom">З</label><input type="time" id="fFrom" value="${esc(F.from)}"></div><div class="field2" style="flex:1"><label for="fTo">До</label><input type="time" id="fTo" value="${esc(F.to)}"></div></div>
+    <div class="field2"><label>Корти</label>${courtPick('fCourts',F.courts,false)}</div>
+    ${ppl.length?`<div class="field2"><label>На кого</label><div class="seg" id="fWho">${ppl.map(p=>`<button data-v="${esc(p)}" aria-pressed="${F.who===p}">${esc(p)}</button>`).join('')}</div></div>`:''}
+    <div class="row" style="flex-wrap:nowrap"><div class="field2" style="flex:1"><label for="fPrice">Ціна за корт, грн</label><input type="number" inputmode="numeric" id="fPrice" value="${esc(F.price)}"></div><div class="field2" style="flex:1"><label for="fCode">Код</label><input type="text" id="fCode" value="${esc(F.code)}" inputmode="numeric" autocomplete="off"></div></div>
+    ${sw('fPaid',F.paid,'Оплачено','Якщо ні — бронь буде помічена «до сплати»')}
+    <div class="field2"><label for="fUntil">Повторювати щотижня до</label><input type="date" id="fUntil" value="${esc(F.until)}" min="${esc(F.d)}"><p class="hint">Порожньо — лише цей день. При повторі код не копіюється.</p></div>
+    <div class="row"><button class="btn" id="fSave" style="flex:1;background:var(--cta);color:var(--ctaInk);border-color:transparent">Зберегти</button><button class="btn ghost" id="fCancel">Скасувати</button></div>
+  </div>`;
+}
+
+async function patchClub(p){try{await api.updateClub(cid,p)}catch(e){toast('Не збереглося. Перевірте інтернет.')}}
+
+function renderClub(app){
+  if(C===null){app.innerHTML='<main><p class="hint" style="padding:30px 0">Завантажую корти…</p></main>';return}
+  if(C===false){app.innerHTML='<main><div class="empty" style="margin-top:40px"><b>Сторінку не знайдено</b>Перевірте посилання або <a href="#">поверніться на головну</a>.</div></main>';return}
+  const all=clubDays(),up=all.filter(x=>!x.past),past=all.filter(x=>x.past).reverse().slice(0,12);
+  const none=up.filter(x=>(!x.n&&!x.off)||x.short),dueB=up.flatMap(x=>x.due),dueSum=dueB.reduce((s,b)=>s+(+b.price||0),0);
+  const shown=cu.filter==='none'?none:cu.filter==='due'?up.filter(x=>x.due.length):up;
+  let list='',mon='';
+  for(const x of shown){const d=dparse(x.d),m=MON[d.getMonth()]+' '+d.getFullYear();if(m!==mon){mon=m;list+=`<p class="month">${m}</p>`}list+=dayHTML(x)}
+  const slots=(C.slots||[]).slice().sort((a,b)=>((a.dow+6)%7)-((b.dow+6)%7)||tmin(a.from)-tmin(b.from));
+  app.innerHTML=`<header class="top"><a class="ibtn" href="#" aria-label="На головну" style="color:inherit">${ICON.prev}</a><div style="flex:1;min-width:0"><h1>${esc(C.title||'Корти й броні')}</h1><div class="status"><i class="dot${online?'':' off'}"></i>${online?'Наживо':'Немає зʼєднання — зміни збережуться пізніше'}</div></div><button class="ibtn" id="clubShare" aria-label="Поділитися">${ICON.share}</button></header>
+  <main>
+    <div class="stats" style="margin-top:4px"><div><b style="${none.length?'color:var(--warn)':''}">${none.length}</b><span>днів без кортів</span></div><div><b style="${dueB.length?'color:#d1871c':''}">${dueB.length}</b><span>до сплати${dueSum?' · '+dueSum+' грн':''}</span></div><div><b>${up.filter(x=>x.n).length}</b><span>днів з кортами</span></div></div>
+    <div class="seg" id="cf" style="margin-top:12px"><button data-f="all" aria-pressed="${cu.filter==='all'}">Усі дні</button><button data-f="none" aria-pressed="${cu.filter==='none'}">Без кортів</button><button data-f="due" aria-pressed="${cu.filter==='due'}">До сплати</button></div>
+    <button class="btn block" id="addBook" style="margin-top:12px">+ Додати бронь</button>
+    <p class="hint">Торкніться броні, щоб побачити код, позначити оплату чи видалити. У «Записалось» впишіть, скільки людей прийде, — підкажу, чи вистачає кортів.</p>
+    ${cu.form?`<div style="margin-top:12px">${formHTML()}</div>`:''}
+    <div class="days">${list||`<div class="empty" style="margin-top:14px">${cu.filter==='all'?'<b>Поки порожньо</b>Додайте ігрові дні в налаштуваннях нижче або першу бронь.':'Нічого немає — все добре.'}</div>`}</div>
+    ${cu.filter==='all'?`<button class="btn block ghost" id="moreWeeks" style="margin-top:12px">Показати ще 4 тижні</button>`:''}
+    ${past.length?`<h2>Минулі</h2><div class="card"><details class="adv"><summary>Останні ${past.length}</summary><div class="days">${past.map(dayHTML).join('')}</div></details></div>`:''}
+    <h2>Налаштування</h2><div class="card set">
+      <div class="field2"><label>Ігрові дні</label><ul class="rules">${slots.map(s=>`<li><span>${DOW_FULL[s.dow]} · ${esc(s.from)}–${esc(s.to)}</span><button class="ibtn" style="border:0;background:transparent" data-rmslot="${s.dow}_${esc(s.from)}" aria-label="Прибрати">${ICON.x}</button></li>`).join('')||'<li class="hint" style="border:0;padding:0">Поки немає.</li>'}</ul>
+        <div class="row" style="flex-wrap:nowrap;margin-top:8px"><select id="sDow" aria-label="День тижня">${[1,2,3,4,5,6,0].map(i=>`<option value="${i}">${DOW[i]}</option>`).join('')}</select><input type="time" id="sFrom" value="20:00" aria-label="З"><input type="time" id="sTo" value="22:00" aria-label="До"><button class="ibtn" id="sAdd" aria-label="Додати день">+</button></div></div>
+      <div class="field2"><label>Хто бронює</label><ul class="rules">${(C.people||[]).map((p,i)=>`<li><span>${esc(p)}</span><button class="ibtn" style="border:0;background:transparent" data-rmp="${i}" aria-label="Прибрати ${esc(p)}">${ICON.x}</button></li>`).join('')}</ul>
+        <div class="add" style="margin-top:8px"><input type="text" id="pName" placeholder="Імʼя" autocomplete="off"><button class="btn" id="pAdd">Додати</button></div></div>
+      <p class="hint" style="margin:0">Рахунок: на корт 4 гравці (корт 7 — 2), набирати до одного зайвого на корт, щоб кожен трохи відпочивав.</p>
+      <button class="btn block" id="clubLink">${ICON.share} Посилання для організаторів</button>
+      <p class="hint" style="margin:-6px 0 0">Хто має це посилання — бачить і змінює всі броні, разом із кодами.</p>
+    </div>
+  </main>`;
+  bindClub();
+}
+
+function bindClub(){
+  const app=$('app'),shareClub=async()=>{const url=linkFor('c',cid);
+    if(navigator.share){try{await navigator.share({title:'Корти й броні',url});return}catch(e){if(e&&e.name==='AbortError')return}}
+    try{await navigator.clipboard.writeText(url);toast('Посилання скопійовано')}catch(e){prompt('Скопіюйте посилання',url)}};
+  $('clubShare').onclick=shareClub;$('clubLink').onclick=shareClub;
+  $('cf').querySelectorAll('button').forEach(b=>b.onclick=()=>{cu.filter=b.dataset.f;render()});
+  const openForm=key=>{cu.form=newForm(key);cu.open=null;render();setTimeout(()=>{const f=$('bform');if(f)f.scrollIntoView({behavior:'smooth',block:'start'})},30)};
+  $('addBook').onclick=()=>openForm(null);
+  if($('moreWeeks'))$('moreWeeks').onclick=()=>{cu.weeks+=4;render()};
+  app.querySelectorAll('[data-addfor]').forEach(b=>b.onclick=()=>openForm(b.dataset.addfor));
+  app.querySelectorAll('[data-bk]').forEach(b=>b.onclick=()=>{cu.open=cu.open===b.dataset.bk?null:b.dataset.bk;render()});
+  app.querySelectorAll('[data-paid]').forEach(b=>b.onclick=()=>{const bk=C.bookings[b.dataset.paid];if(bk)patchClub({['bookings.'+b.dataset.paid+'.paid']:!bk.paid})});
+  app.querySelectorAll('[data-delbk]').forEach(b=>b.onclick=()=>{const bk=C.bookings[b.dataset.delbk];if(!bk||!confirm(`Видалити бронь: корт ${bk.court}, ${dshort(bk.d)}?`))return;cu.open=null;patchClub({['bookings.'+b.dataset.delbk]:api.del()})});
+  app.querySelectorAll('[data-skip]').forEach(b=>b.onclick=()=>{const k=b.dataset.skip;patchClub({['skip.'+k]:(C.skip||{})[k]?api.del():true})});
+  app.querySelectorAll('[data-exp]').forEach(i=>i.onchange=()=>{const v=parseInt(i.value,10);patchClub({['expect.'+i.dataset.exp]:v>0?v:api.del()})});
+  app.querySelectorAll('[data-game]').forEach(b=>b.onclick=()=>{b.disabled=true;b.textContent='Створюю…';gameFromDay(b.dataset.game).finally(()=>{b.disabled=false})});
+  // settings
+  app.querySelectorAll('[data-rmslot]').forEach(b=>b.onclick=()=>{const[dw,fr]=b.dataset.rmslot.split('_');patchClub({slots:(C.slots||[]).filter(s=>!(s.dow===+dw&&s.from===fr))})});
+  $('sAdd').onclick=()=>{const dow=+$('sDow').value,from=$('sFrom').value,to=$('sTo').value;
+    if(!from||!to||tmin(to)<=tmin(from)){toast('Перевірте час');return}
+    if((C.slots||[]).some(s=>s.dow===dow&&s.from===from)){toast('Такий день уже є');return}
+    patchClub({slots:[...(C.slots||[]),{dow,from,to}]})};
+  app.querySelectorAll('[data-rmp]').forEach(b=>b.onclick=()=>{const p=(C.people||[]).slice();p.splice(+b.dataset.rmp,1);patchClub({people:p})});
+  const addP=()=>{const v=$('pName').value.trim();if(!v)return;if((C.people||[]).includes(v)){toast('Вже є');return}patchClub({people:[...(C.people||[]),v]});$('pName').value=''};
+  $('pAdd').onclick=addP;$('pName').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();addP()}};
+  if(cu.form)bindForm();
+}
+function bindForm(){
+  const F=cu.form;
+  $('fD').onchange=e=>{F.d=e.target.value;const s=F.d&&(C.slots||[]).find(s=>s.dow===dparse(F.d).getDay());if(s){F.from=s.from;F.to=s.to}render()};
+  $('fFrom').onchange=e=>{F.from=e.target.value};$('fTo').onchange=e=>{F.to=e.target.value};
+  $('fPrice').oninput=e=>{F.price=e.target.value};$('fCode').oninput=e=>{F.code=e.target.value};
+  $('fUntil').onchange=e=>{F.until=e.target.value};
+  $('fCourts').querySelectorAll('button').forEach(b=>b.onclick=()=>{const l=b.dataset.c,k=F.courts.indexOf(l);if(k>=0)F.courts.splice(k,1);else F.courts.push(l);render()});
+  if($('fWho'))$('fWho').querySelectorAll('button').forEach(b=>b.onclick=()=>{F.who=b.dataset.v;render()});
+  $('fPaid').onclick=()=>{F.paid=!F.paid;render()};
+  $('fCancel').onclick=()=>{cu.form=null;render()};
+  $('fSave').onclick=()=>{
+    if(!F.d||!F.courts.length){toast('Виберіть дату й корти');return}
+    if(!F.from||!F.to||tmin(F.to)<=tmin(F.from)){toast('Перевірте час');return}
+    const dates=[F.d];
+    if(F.until&&F.until>F.d){const x=dparse(F.d);for(let i=0;i<60;i++){x.setDate(x.getDate()+7);const k=dkey(x);if(k>F.until)break;dates.push(k)}}
+    const have=Object.values(C.bookings||{}),p={};let dup=0;
+    for(const d of dates)for(const c of F.courts){
+      if(have.some(b=>b.d===d&&String(b.court)===c&&tmin(b.from)<tmin(F.to)&&tmin(b.to)>tmin(F.from))){dup++;continue}
+      p['bookings.'+rid(8)]={d,from:F.from,to:F.to,court:c,who:F.who||'',price:+F.price||0,paid:!!F.paid,code:dates.length===1?F.code.trim():''}}
+    const n=Object.keys(p).length;
+    if(n)patchClub(p);
+    cu.form=null;render();
+    toast((n?`Додано: ${n} ${plural(n,'бронь','броні','броней')}`:'Нічого нового')+(dup?` · вже були: ${dup}`:''));
+  };
+}
+async function gameFromDay(key){
+  const x=clubDays().find(y=>y.key===key);if(!x)return;
+  if(C.games&&C.games[key]){location.hash='#e='+C.games[key];return}
+  let base=null;if(C.lastGame){try{base=await api.get(C.lastGame)}catch(e){}}
+  const d=dparse(x.d),order=x.courts.slice().sort((a,b)=>(SINGLES.has(a)-SINGLES.has(b))||a.localeCompare(b,'uk',{numeric:true}));
+  await createGame(base,{courts:order.join(', '),title:'Гра · '+d.getDate()+' '+MON_GEN[d.getMonth()],club:cid,
+    onCreated:s=>api.updateClub(cid,{['games.'+key]:s,lastGame:s})});
 }
 
 // ---------- player view ----------
